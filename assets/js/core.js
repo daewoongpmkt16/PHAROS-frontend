@@ -159,10 +159,15 @@
       const next = location.pathname.split("/").slice(b ? -2 : -1).join("/") + location.search;
       return location.replace(b + "login.html?next=" + encodeURIComponent(next));
     }
-    const [user, role] = await Promise.all([API.me(), API.myRole().catch(() => null)]);
+    const user = await API.me();
+    let role = null, roleErr = null;
+    try { role = await API.myRole(); } catch (e) { roleErr = e; console.error(e); }
     if (!role) {
+      const why = roleErr
+        ? `권한을 확인하지 못했습니다(오류: ${esc(roleErr.message || roleErr.code || roleErr)}). DB 권한 설정(41_rls.sql)을 확인하세요.`
+        : `계정에 조회 권한이 없습니다. 관리자에게 권한을 요청하세요.`;
       document.getElementById("app").innerHTML = `<div class="login"><h2>PHAROS-CN</h2>
-        <p>${esc(user ? user.email : "")} 계정에 조회 권한이 없습니다. 관리자에게 권한을 요청하세요.</p><button class="btn" id="out">로그아웃</button></div>`;
+        <p>${esc(user ? user.email : "")} ${why}</p><p class="small">사용자 ID: ${esc(user ? user.id : "")}</p><button class="btn" id="out">로그아웃</button></div>`;
       $("#out").addEventListener("click", async () => { await API.signOut(); location.replace(b + "login.html"); });
       return;
     }
