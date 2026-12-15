@@ -1,0 +1,150 @@
+/* 데이터 조회·저장 함수 — 화면(pages/*.js)은 이 함수들만 사용합니다.
+   실데이터: Supabase(anon 키 + 로그인 + RLS) / 데모: demo-data.js 샘플 */
+(function () {
+  const CFG = window.PHAROS_CONFIG || {};
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+  const SEARCH_COLS = ["title", "title_en", "ingredient", "dev_code", "company", "indication", "accept_no", "approval_no"];
+  const LATE = ["P2", "P2/3", "P3"];
+
+  /* ---------------- Supabase ---------------- */
+  function liveApi() {
+    const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "pharos-cn-auth" },
+    });
+    const clean = (s) => String(s).replace(/[,()*%\\.:"]/g, " ").trim();
+    const orSearch = (q) => SEARCH_COLS.map((c) => `${c}.ilike.*${clean(q)}*`).join(",");
+    const ok = ({ data, error, count }) => { if (error) throw error; return count === undefined || count === null ? data : { rows: data, count }; };
+    function filters(qb, f) {
+      if (f.source) qb = qb.eq("source_id", f.source);
+      if (f.sources && f.sources.length) qb = qb.in("source_id", f.sources);
+      if (f.stage) qb = qb.eq("stage", f.stage);
+      if (f.phases && f.phases.length) qb = qb.in("phase", f.phases);
+      const col = f.dateField === "first_seen" ? "first_seen_date" : "official_date";
+      if (f.from) qb = qb.gte(col, f.from);
+      if (f.to) qb = qb.lte(col, f.to);
+      if (f.onOfficial) qb = qb.eq("official_date", f.onOfficial);
+      if (f.onFirstSeen) qb = qb.eq("first_seen_date", f.onFirstSeen);
+      if (f.notOfficial) qb = qb.or(`official_date.is.null,official_date.neq.${f.notOfficial}`);
+      if (f.q && clean(f.q)) qb = qb.or(orSearch(f.q));
+      return qb;
+    }
+    const range = (qb, f) => { const s = f.pageSize || 50, p = f.page || 0; return qb.range(p * s, p * s + s - 1); };
+    return {
+      mode: "live",
+      async session() { return (await sb.auth.getSession()).data.session; },
+      async signIn(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
+      async signOut() { await sb.auth.signOut(); },
+      async me() { return (await sb.auth.getUser()).data.user; },
+      async myRole() { const { data } = await sb.from("user_roles").select("role").maybeSingle(); return data ? data.role : null; },
+      async sources() { return ok(await sb.from("v_source_status").select("*").order("sort_order")); },
+      async records(f = {}) {
+        let qb = filters(sb.from("v_records").select("*", { count: "exact" }), f);
+        const o = f.order || { col: f.dateField === "first_seen" ? "first_seen_at" : "official_date", asc: false };
+        qb = qb.order(o.col, { ascending: !!o.asc, nullsFirst: false }).order("id", { ascending: false });
+        return ok(await range(qb, f));
+      },
+      async changes(f = {}) {
+        let qb = sb.from("v_changes").select("*", { count: "exact" });
+        if (f.type) qb = qb.eq("change_type", f.type);
+        if (f.source) qb = qb.eq("source_id", f.source);
+        if (f.on) qb = qb.eq("detected_date", f.on);
+        if (f.from) qb = qb.gte("detected_date", f.from);
+        if (f.to) qb = qb.lte("detected_date", f.to);
+        if (f.recordId) qb = qb.eq("record_id", f.recordId);
+        if (f.lateOnly) qb = qb.eq("stage", "late");
+        return ok(await range(qb.order("detected_at", { ascending: false }), f));
+      },
+      async dayCounts(day, source) { return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null })); },
+      async phaseCounts(from) { return ok(await sb.rpc("dash_phase", { p_from: from || null })); },
+      async runs(limit = 80) { return ok(await sb.from("collection_runs").select("*").order("started_at", { ascending: false }).limit(limit)); },
+      async fillRates() { return ok(await sb.from("v_fill_rates").select("*")); },
+      async watchlist() { return ok(await sb.from("watchlist").select("*").order("created_at", { ascending: false })); },
+      async addWatch(keyword, note) { ok(await sb.from("watchlist").insert({ keyword, note })); },
+      async delWatch(id) { ok(await sb.from("watchlist").delete().eq("id", id)); },
+      async adminUsers() { return ok(await sb.rpc("admin_list_users")); },
+      async setRole(userId, role) { ok(await sb.rpc("admin_set_role", { p_user: userId, p_role: role || null })); },
+    };
+  }
+
+  /* ---------------- 데모(샘플 데이터) ---------------- */
+  function demoApi() {
+    const D = window.PHAROS_DEMO();
+    const match = (r, q) => SEARCH_COLS.some((c) => String(r[c] || "").toLowerCase().includes(q.toLowerCase()));
+    const filt = (f) => D.records.filter((r) => {
+      if (f.source && r.source_id !== f.source) return false;
+      if (f.sources && f.sources.length && !f.sources.includes(r.source_id)) return false;
+      if (f.stage && r.stage !== f.stage) return false;
+      if (f.phases && f.phases.length && !f.phases.includes(r.phase)) return false;
+      const v = f.dateField === "first_seen" ? r.first_seen_date : r.official_date;
+      if (f.from && !(v && v >= f.from)) return false;
+      if (f.to && !(v && v <= f.to)) return false;
+      if (f.onOfficial && r.official_date !== f.onOfficial) return false;
+      if (f.onFirstSeen && r.first_seen_date !== f.onFirstSeen) return false;
+      if (f.notOfficial && r.official_date === f.notOfficial) return false;
+      if (f.q && !match(r, f.q)) return false;
+      return true;
+    });
+    const sortBy = (arr, col, asc) => arr.slice().sort((a, b) => {
+      const x = a[col], y = b[col];
+      if (x == null && y == null) return b.id - a.id; if (x == null) return 1; if (y == null) return -1;
+      return (x < y ? -1 : x > y ? 1 : b.id - a.id) * (asc ? 1 : -1);
+    });
+    const page = (arr, f) => { const s = f.pageSize || 50, p = f.page || 0; return arr.slice(p * s, p * s + s); };
+    let watch = [{ id: 1, keyword: "司美格鲁肽", note: "GLP-1 경쟁 품목", created_at: D.today + "T09:00:00+09:00" },
+                 { id: 2, keyword: "BL-M07D1", note: "ADC 관심", created_at: D.today + "T09:00:00+09:00" }];
+    let users = [{ user_id: "u1", email: "admin@sample", role: "admin", last_sign_in_at: D.today + "T08:40:00+09:00" },
+                 { user_id: "u2", email: "bd@sample", role: "viewer", last_sign_in_at: null },
+                 { user_id: "u3", email: "new@sample", role: null, last_sign_in_at: null }];
+    return {
+      mode: "demo",
+      async session() { return { user: { email: "demo@sample" } }; },
+      async signIn() {}, async signOut() {},
+      async me() { return { email: "demo@sample" }; },
+      async myRole() { return "admin"; },
+      async sources() { return D.sources; },
+      async records(f = {}) {
+        const o = f.order || { col: f.dateField === "first_seen" ? "first_seen_at" : "official_date", asc: false };
+        const all = sortBy(filt(f), o.col, o.asc);
+        return { rows: page(all, f), count: all.length };
+      },
+      async changes(f = {}) {
+        let a = D.changes.filter((c) => (!f.type || c.change_type === f.type) && (!f.source || c.source_id === f.source) &&
+          (!f.on || c.detected_date === f.on) && (!f.from || c.detected_date >= f.from) && (!f.to || c.detected_date <= f.to) &&
+          (!f.recordId || c.record_id === f.recordId) && (!f.lateOnly || c.stage === "late"));
+        a = sortBy(a, "detected_at", false);
+        return { rows: page(a, f), count: a.length };
+      },
+      async dayCounts(day, source) {
+        const m = {};
+        D.records.filter((r) => !source || r.source_id === source).forEach((r) => {
+          const off = r.official_date === day, fr = r.first_seen_date === day && r.official_date !== day;
+          if (!off && !fr) return;
+          const k = r.event_type + "|" + r.stage; m[k] = m[k] || { event_type: r.event_type, stage: r.stage, official: 0, fresh: 0 };
+          if (off) m[k].official++; if (fr) m[k].fresh++;
+        });
+        return Object.values(m);
+      },
+      async phaseCounts(from) {
+        const m = {};
+        D.records.filter((r) => r.event_type === "TRIAL" && (!from || (r.official_date && r.official_date >= from))).forEach((r) => {
+          const p = r.phase || "미확인"; m[p] = m[p] || { phase: p, cnt: 0, set: new Set() }; m[p].cnt++; m[p].set.add(r.ingredient);
+        });
+        return Object.values(m).map((x) => ({ phase: x.phase, cnt: x.cnt, ingredients: x.set.size }));
+      },
+      async runs() { return D.runs; },
+      async fillRates() { return D.fill; },
+      async watchlist() { return watch; },
+      async addWatch(keyword, note) { watch = [{ id: Date.now(), keyword, note, created_at: new Date().toISOString() }, ...watch]; },
+      async delWatch(id) { watch = watch.filter((w) => w.id !== id); },
+      async adminUsers() { return users; },
+      async setRole(id, role) { users = users.map((u) => (u.user_id === id ? { ...u, role: role || null } : u)); },
+    };
+  }
+
+  let forceDemo = false;
+  try { forceDemo = /[?&]demo=1/.test(location.search) || sessionStorage.getItem("pharos-demo") === "1"; if (/[?&]demo=1/.test(location.search)) sessionStorage.setItem("pharos-demo", "1"); } catch (e) { /* 저장소 사용 불가 */ }
+  const live = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase && !forceDemo;
+  window.API = live ? liveApi() : demoApi();
+  window.API.today = today;
+  window.API.LATE = LATE;
+})();
