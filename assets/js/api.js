@@ -35,7 +35,13 @@
       async signIn(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
       async signOut() { await sb.auth.signOut(); },
       async me() { return (await sb.auth.getUser()).data.user; },
-      async myRole() { const { data } = await sb.from("user_roles").select("role").maybeSingle(); return data ? data.role : null; },
+      async myRole() {
+        const { data: u } = await sb.auth.getUser();
+        if (!u || !u.user) return null;
+        const { data, error } = await sb.from("user_roles").select("role").eq("user_id", u.user.id).maybeSingle();
+        if (error) throw error;                      // 권한 조회 오류는 '권한 없음'과 구분해 화면에 표시
+        return data ? data.role : null;
+      },
       async sources() { return ok(await sb.from("v_source_status").select("*").order("sort_order")); },
       async records(f = {}) {
         let qb = filters(sb.from("v_records").select("*", { count: "exact" }), f);
