@@ -63,6 +63,25 @@
       async dayCounts(day, source) { return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null })); },
       async phaseCounts(from) { return ok(await sb.rpc("dash_phase", { p_from: from || null })); },
       async runs(limit = 80) { return ok(await sb.from("collection_runs").select("*").order("started_at", { ascending: false }).limit(limit)); },
+      /* 수집·검증 현황(일자별) — 날짜는 한국 시간 */
+      async runDays(from, to) { return ok(await sb.rpc("dash_run_days", { p_from: from, p_to: to })); },
+      async runSources(from, to) { return ok(await sb.rpc("dash_run_sources", { p_from: from, p_to: to })); },
+      async runsOn(day) {
+        const next = new Date(Date.parse(day + "T00:00:00+09:00") + 86400e3).toISOString();
+        return ok(await sb.from("collection_runs").select("*").gte("started_at", day + "T00:00:00+09:00").lt("started_at", next)
+          .order("started_at", { ascending: true }).limit(5000));
+      },
+      async runningNow() { return ok(await sb.from("collection_runs").select("*").eq("status", "running").order("started_at", { ascending: false }).limit(50)); },
+      /* 화면에서 수집 실행·진행 상황: Edge Function collect-trigger (GitHub 토큰은 함수에만 있음) */
+      async collect(action, body = {}) {
+        const { data, error } = await sb.functions.invoke("collect-trigger", { body: { action, ...body } });
+        if (error) {
+          let msg = error.message;
+          try { const j = await error.context.json(); msg = j.error || msg; } catch (e) { /* 본문 없음 */ }
+          const err = new Error(msg); err.code = error.context && error.context.status; err.missing = /Failed to send|404|not found/i.test(String(error.message)); throw err;
+        }
+        return data;
+      },
       async fillRates() { return ok(await sb.from("v_fill_rates").select("*")); },
       async watchlist() { return ok(await sb.from("watchlist").select("*").order("created_at", { ascending: false })); },
       async addWatch(keyword, note) { ok(await sb.from("watchlist").insert({ keyword, note })); },
@@ -101,6 +120,29 @@
     let users = [{ user_id: "u1", email: "admin@sample", role: "admin", last_sign_in_at: D.today + "T08:40:00+09:00" },
                  { user_id: "u2", email: "bd@sample", role: "viewer", last_sign_in_at: null },
                  { user_id: "u3", email: "new@sample", role: null, last_sign_in_at: null }];
+    /* 일자별 화면용 샘플 실행 기록: 최근 7일, 출처마다 하루 1~6회 */
+    const DSRC = D.sources.concat([
+      { id: "il_idr_detail", org: "IDR", name_ko: "의약품 DB – 개별 의약품 상세", country: "IL", sort_order: 240 },
+      { id: "il_mytrial", org: "MOH", name_ko: "임상시험(MyTrial) 검색·상세", country: "IL", sort_order: 270 },
+      { id: "il_moh_new", org: "MOH", name_ko: "신규 허가 의약품 공시", country: "IL", sort_order: 210 }]);
+    D.sources = DSRC;
+    const demoRuns = []; let rid = 1;
+    for (let k = 6; k >= 0; k--) {
+      const day = new Date(Date.parse(D.today + "T00:00:00+09:00") - k * 86400e3 + 9 * 3600e3).toISOString().slice(0, 10);
+      DSRC.forEach((s, i) => {
+        const times = s.country === "IL" ? 6 : 1;
+        for (let t = 0; t < times; t++) {
+          const hh = s.country === "IL" ? 1 + t * 3 : 8, st = s.id === "il_moh_new" ? "blocked" : (k === 2 && i === 3 && t === 0) ? "failed" : (i % 5 === 1 ? "partial" : "success");
+          const at = `${day}T${String(hh).padStart(2, "0")}:${String(10 + i).padStart(2, "0")}:00+09:00`;
+          demoRuns.push({ id: rid++, day, source_id: s.id, started_at: at, finished_at: at, status: st, fetched: 20 + i,
+            new_count: st === "success" || st === "partial" ? (i * 3 + k) % 9 : 0, changed_count: (i + k) % 3,
+            message: st === "blocked" ? "보안 확인·차단 화면(우회하지 않음)" : st === "failed" ? "접속 실패: 시간 초과(샘플)" : "샘플 실행 기록",
+            runner: "GitHub (샘플)", run_url: null });
+        }
+      });
+    }
+    let demoGh = [{ id: 1, workflow: "collect-il.yml", name: "collect-il", title: "collect-il", event: "schedule", status: "completed",
+      conclusion: "success", created_at: D.today + "T07:41:00+09:00", run_started_at: D.today + "T07:41:00+09:00", updated_at: D.today + "T07:52:00+09:00", url: null }];
     return {
       mode: "demo",
       async session() { return { user: { email: "demo@sample" } }; },
@@ -138,6 +180,34 @@
         return Object.values(m).map((x) => ({ phase: x.phase, cnt: x.cnt, ingredients: x.set.size }));
       },
       async runs() { return D.runs; },
+      async runDays(from, to) {
+        const m = {};
+        demoRuns.filter((r) => r.day >= from && r.day <= to).forEach((r) => {
+          const x = m[r.day] = m[r.day] || { day: r.day, src: new Set(), runs: 0, new_sum: 0, changed_sum: 0, failed_runs: 0, last: {} };
+          x.src.add(r.source_id); x.runs++; x.new_sum += r.new_count; x.changed_sum += r.changed_count; if (r.status === "failed") x.failed_runs++;
+          x.last[r.source_id] = r.status;
+        });
+        return Object.values(m).map((x) => ({ day: x.day, sources: x.src.size, runs: x.runs, new_sum: x.new_sum, changed_sum: x.changed_sum,
+          failed_runs: x.failed_runs, failed_last: Object.values(x.last).filter((v) => v === "failed").length,
+          blocked_last: Object.values(x.last).filter((v) => v === "blocked").length }));
+      },
+      async runSources(from, to) {
+        const m = {};
+        demoRuns.filter((r) => r.day >= from && r.day <= to).forEach((r) => {
+          const x = m[r.source_id] = m[r.source_id] || { source_id: r.source_id, runs: 0, ok_runs: 0, failed_runs: 0, blocked_runs: 0, new_sum: 0, changed_sum: 0 };
+          x.runs++; if (["success", "partial"].includes(r.status)) x.ok_runs++; if (r.status === "failed") x.failed_runs++; if (r.status === "blocked") x.blocked_runs++;
+          x.new_sum += r.new_count; x.changed_sum += r.changed_count; x.last_at = r.started_at; x.last_status = r.status; x.last_message = r.message;
+        });
+        return Object.values(m);
+      },
+      async runsOn(day) { return demoRuns.filter((r) => r.day === day); },
+      async runningNow() { return []; },
+      async collect(action, body = {}) {
+        if (action === "status") return { runs: demoGh, requests: [] };
+        demoGh = [{ id: Date.now(), workflow: "collect-il.yml", name: "collect-il", title: "collect-il", event: "workflow_dispatch",
+          status: "queued", conclusion: null, created_at: new Date().toISOString(), url: null }, ...demoGh];
+        return { ok: true, message: "샘플 모드: 실제로 실행하지 않았습니다" };
+      },
       async fillRates() { return D.fill; },
       async watchlist() { return watch; },
       async addWatch(keyword, note) { watch = [{ id: Date.now(), keyword, note, created_at: new Date().toISOString() }, ...watch]; },
