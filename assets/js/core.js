@@ -15,18 +15,21 @@
 
   const EV = { APPROVAL: "품목허가", DB_DOMESTIC: "허가 상세(국산)", DB_IMPORT: "허가 상세(수입)", IND: "IND 묵시허가",
     APPLICATION: "허가·임상 신청", BTD: "혁신치료 지정", PRIORITY: "우선심사 공시", LISTED: "허가 의약품 공개",
-    CATALOG: "목록집 수록", REVIEW: "심사 진행", TRIAL: "임상시험 등록" };
+    CATALOG: "목록집 수록", REVIEW: "심사 진행", TRIAL: "임상시험 등록",
+    REGISTRY: "허가 의약품 목록", DETAIL: "의약품 상세", INGREDIENT: "유효성분", LEAFLET: "제품설명서·추가정보" };
   const PH = { P1: "임상 1상", "P1/2": "임상 1/2상", P2: "임상 2상", "P2/3": "임상 2/3상", P3: "임상 3상", P4: "임상 4상", BE: "생동성(BE)", 기타: "기타", 미확인: "단계 미확인" };
   const ST = { success: "수집 성공", partial: "일부 수집", failed: "수집 실패", blocked: "접속 차단", running: "실행 중", none: "기록 없음" };
   const TABS = [
     { k: "all", l: "전체" }, { k: "approval", l: "품목허가·허가 DB", src: ["cn_nmpa_notice", "cn_nmpa_db_dom", "cn_nmpa_db_imp"] },
     { k: "ind", l: "IND·신청·지정", src: ["cn_cde_ind", "cn_cde_accept", "cn_cde_btd", "cn_cde_priority"] },
     { k: "listed", l: "허가 의약품·목록집", src: ["cn_cde_listed", "cn_cde_catalog"] },
-    { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr"] } ];
+    { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr"] },
+    { k: "il", l: "이스라엘", src: ["il_moh_new", "il_moh_molecules", "il_idr_list", "il_idr_detail", "il_idr_ingredient",
+                                   "il_idr_leaflet", "il_mytrial", "il_ctgov"] } ];
 
   const MENU = [
     { k: "today", href: "index.html", l: "1. 오늘의 신규·변경 정보" },
-    { k: "records", href: "records.html", l: "2. 중국 임상·허가정보" },
+    { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·이스라엘)" },
     { k: "phase", href: "phase.html", l: "3. 개발 단계별 현황" },
     { k: "watch", href: "watch.html", l: "4. 관심 품목 추적" },
     { k: "alerts", href: "alerts.html", l: "5. 알림 이력" },

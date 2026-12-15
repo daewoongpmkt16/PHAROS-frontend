@@ -16,7 +16,7 @@
   async function render(main) {
     syncUrl();
     const tab = TABS.find((t) => t.k === S.tab) || TABS[0];
-    main.innerHTML = `<h1>중국 임상·허가정보</h1>
+    main.innerHTML = `<h1>임상·허가정보(중국·이스라엘)</h1>
       <p class="sub">NMPA·CDE·임상시험 등록 플랫폼 공식 자료. 행을 누르면 상세정보와 공식 원문 링크를 볼 수 있습니다.</p>
       <div class="card">
       <div class="tabs">${TABS.map((t) => `<button data-k="${t.k}" class="${t.k === tab.k ? "on" : ""}">${esc(t.l)}</button>`).join("")}</div>
