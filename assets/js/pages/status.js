@@ -35,8 +35,7 @@
       <div class="card sched">
         <div class="ic">⏱</div>
         <div><b>수집 자동 실행</b><div class="small">GitHub 서버 · 예약 실행은 몇 분 늦어질 수 있음</div></div>
-        <div class="it"><div class="small">이스라엘</div><span class="big">30분마다</span> <span class="small">매일</span> <span class="onp">켜짐</span></div>
-        <div class="it"><div class="small">중국</div><span class="big">30분마다</span> <span class="small">평일 09:07~18:37</span> <span class="onp">켜짐</span></div>
+        <div class="it"><div class="small">중국 · 이스라엘</div><span class="big">4시간마다</span> <span class="small">매일 08 · 12 · 16 · 20 · 00 · 04시</span> <span class="onp">켜짐</span></div>
         <div class="it small grow">시각을 바꾸려면 백엔드 저장소의 워크플로 파일(collect-il.yml · collect-daily.yml) cron 을 수정합니다.</div>
       </div>
       ${role === "admin" ? `<div class="card" id="runPanel"></div>` : ""}
