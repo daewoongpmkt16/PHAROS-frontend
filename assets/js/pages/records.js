@@ -40,7 +40,7 @@
     $("#late").addEventListener("change", (e) => { S.lateOnly = e.target.checked; re(); });
     const filter = { source: S.source || undefined, sources: S.source ? null : tab.src, q: S.q || undefined, from: S.from || undefined, to: S.to || undefined,
       dateField: S.dateField, stage: S.lateOnly ? "late" : undefined, order: S.order };
-    $("#csv").addEventListener("click", () => downloadCsv(filter, "PHAROS-CN_" + tab.l).catch((e) => fail(main, e)));
+    $("#csv").addEventListener("click", () => downloadCsv(filter, "PHAROS_" + tab.l).catch((e) => fail(main, e)));
     try {
       const res = await API.records({ ...filter, page: S.page, pageSize: 50 });
       const pages = Math.max(1, Math.ceil(res.count / 50));

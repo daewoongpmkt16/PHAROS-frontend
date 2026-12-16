@@ -1,13 +1,15 @@
 /* 1. 오늘의 신규·변경 정보 */
 (function () {
-  const { $, esc, n, fmtTs, addDays, today, qs, EV, ST, TABS, recordTable, bindRows, sourceOptions, fmtVal, fail } = UI;
+  const { $, $$, esc, n, fmtTs, addDays, today, qs, EV, ST, TABS, recordTable, bindRows, sourceOptions, fail, changeSummary, openDetail, LATE_TIP } = UI;
   const S = { date: qs().get("date") || null, source: qs().get("source") || "" };
 
   async function render(main) {
     S.date = S.date || today();
     const d = S.date, src = S.source || undefined, SOURCES = UI.SOURCES;
     main.innerHTML = `<h1>오늘의 신규 임상·허가</h1>
-      <p class="sub">후기 개발(임상 2·2/3·3상, 허가신청, 품목허가)을 먼저 보여줍니다. 공식 일자가 기준일인 이벤트와, 기준일에 새로 확보한 과거 자료를 구분합니다.</p>
+      <p class="sub">후기 개발 단계 자료를 먼저 보여줍니다. 공식 일자가 기준일인 이벤트와, 기준일에 새로 확보한 과거 자료를 구분합니다.</p>
+      <div class="legendbox"><span class="badge b-late">후기</span> <b>후기 개발 단계</b> — 임상 2상·2/3상·3상, 허가 신청·심사, 품목 허가·등록처럼 <b>시장 출시에 가까운 단계</b>의 자료입니다.
+        출처와 단계로 자동 분류합니다(예: 중국 품목허가·허가신청, 2상 이상 임상, 이스라엘 의약품 등록 정보는 후기). 표시가 없으면 IND·1상·지정 공시 등 초기 단계입니다.</div>
       <div class="card"><div class="bar">
         <label for="d">기준일</label><input type="date" id="d" value="${esc(d)}">
         <select id="src">${sourceOptions(S.source)}</select>
@@ -50,10 +52,18 @@
       $("#t2").innerHTML = recordTable(other); bindRows($("#t2"), other);
       const fr = fresh.rows.slice().sort((a, b) => (a.stage === "late" ? -1 : 0) - (b.stage === "late" ? -1 : 0));
       $("#t3").innerHTML = recordTable(fr); bindRows($("#t3"), fr);
-      $("#t4").innerHTML = chg.rows.length ? `<table><thead><tr><th>품목</th><th>출처</th><th>바뀐 항목</th><th>이전 → 이후</th><th>감지 시각</th></tr></thead><tbody>
-        ${chg.rows.map((c) => `<tr><td><div class="t">${esc(c.title || "")}</div><div class="en">${esc(c.accept_no || "")}</div></td><td><span class="chip">${esc(c.source_name)}</span></td>
-        <td>${esc((c.changed_fields || []).join(", "))}</td><td class="small">${esc((c.changed_fields || []).slice(0, 3).map((f) => `${f}: ${fmtVal((c.before || {})[f])} → ${fmtVal((c.after || {})[f])}`).join(" / "))}</td>
-        <td class="num">${esc(fmtTs(c.detected_at))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">변경된 자료가 없습니다.</div>`;
+      $("#t4").innerHTML = chg.rows.length ? `<table><thead><tr><th class="w30">품목</th><th>출처</th><th>무엇이 바뀌었나(요약)</th><th>감지 시각</th><th>원문</th></tr></thead><tbody>
+        ${chg.rows.map((c) => { const sm = changeSummary(c); return `<tr data-rid="${esc(c.record_id)}">
+          <td><div class="t">${esc(c.title || "")} ${c.stage === "late" ? `<span class="badge b-late" title="${LATE_TIP}">후기</span>` : ""}</div><div class="en">${esc(c.accept_no || "")}</div></td>
+          <td><span class="chip">${esc(c.source_name)}</span></td>
+          <td class="chg">${sm.slice(0, 4).map((x) => `<div><b>${esc(x.label)}</b>: ${esc(x.text)}</div>`).join("")}${sm.length > 4 ? `<div class="small">외 ${sm.length - 4}개 항목 — 눌러서 전체 보기</div>` : ""}${sm.length ? "" : '<span class="small">세부 항목 정보 없음</span>'}</td>
+          <td class="num">${esc(fmtTs(c.detected_at))}</td>
+          <td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>` : '<span class="small">-</span>'}</td></tr>`; }).join("")}</tbody></table>
+        <p class="small">줄을 누르면 상세 정보와 전체 변경 이력이 열립니다.</p>` : `<div class="empty">변경된 자료가 없습니다.</div>`;
+      $$("tbody tr[data-rid]", $("#t4")).forEach((tr) => tr.addEventListener("click", async (e) => {
+        if (e.target.closest("a")) return;          // 원문 링크는 그대로 열기
+        try { const r = await API.recordById(Number(tr.dataset.rid)); if (r) openDetail(r); } catch (err) { fail(main, err); }
+      }));
     } catch (e) { fail(main, e); }
   }
   UI.boot("today", render);

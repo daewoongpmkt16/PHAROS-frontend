@@ -44,10 +44,66 @@
   const shortBasis = (b) => (b || "").replace(/\(.*?\)/g, "").replace(/—.*/, "").trim() || "공식 일자";
   const fmtVal = (v) => (v == null ? "없음" : typeof v === "object" ? JSON.stringify(v).slice(0, 40) : String(v).slice(0, 40));
 
+  /* 후기 = 출시에 가까운 개발 단계(수집기가 출처·단계로 자동 분류) */
+  const LATE_TIP = "후기 개발 단계: 임상 2상·2/3상·3상, 허가 신청·심사, 품목 허가·등록처럼 시장 출시에 가까운 단계의 자료";
+
+  /* 원문 항목 이름 → 한국어(변경 요약용). 없는 이름은 원문 그대로 */
+  const FIELD_KO = {
+    受理号: "접수번호", 药品名称: "제품명", "药品名称（英文）": "영문 제품명", 申请人: "신청사", 批准文号: "허가번호", "批准文号/注册证号": "허가·등록번호",
+    批准日期: "승인일", 公示日期: "공시일", 上市许可持有人: "허가권자", 生产厂商: "제조사", 活性成分: "유효성분", 收录类别: "수록 구분",
+    登记号: "임상 등록번호", 试验状态: "임상 상태", 药物名称: "시험약", 适应症: "적응증", 英文名称: "영문명", 产品名称: "제품명", 产品类别: "제품 유형",
+    试验药: "시험약", 对照药: "대조약", 剂型: "제형", 规格: "규격", 注册分类: "등록 분류", 申请类型: "신청 유형", 承办日期: "접수일", 审评状态: "심사 상태",
+    acceptid: "접수번호", drgnamecn: "제품명(중문)", spzt: "심사 상태", createdate: "접수일", createddate: "등록일", noticeDate: "공시일",
+    companys: "신청사", company: "신청사", applicant: "신청사", drugtype: "약물 유형", dtype: "약물 유형", applytype: "신청 유형",
+    syz: "적응증", lcmsxkIndication: "적응증", applyIndication: "신청 적응증", indication: "적응증", ind: "적응증", taskstrtdate: "심사 개시일",
+    cls: "분류", status: "상태", ptitle: "공시 제목", title: "제목", reg: "등록번호", firstPub: "최초 공개일", firstEnroll: "첫 대상자 등록일",
+    enrolled: "등록 대상자 수", complete: "완료일", recruit: "모집 상태", random: "무작위배정", blind: "눈가림", design: "시험 설계",
+    primary: "주요 평가변수", target: "목표 대상자 수", scope: "시험 범위", controls: "대조약", drugs: "시험약", drug: "약물", phase_raw: "임상 단계",
+    combo: "병용", related: "관련 정보", results: "결과", en: "영문명",
+    "תחום": "분야", "תחום מחקר": "분야", "מצב רפואי": "질환", "אזור גיאוגרפי": "지역", "שם המוצר": "제품명", "סוג המוצר": "제품 유형",
+    "סטטוס": "상태", "תאריך אישור": "승인일", "תאריך אישור הניסוי": "시험 승인일", "יזם המחקר": "개발사(의뢰자)", "שלב המחקר (פאזה)": "임상 단계",
+    "מרכז/ים רפואי/ים מגייס/ים": "시험기관", "התוויה נחקרת": "연구 적응증", "זרועות מחקר": "시험군", "מספר משתתפים": "대상자 수",
+    "מספר המשתתפים בארץ": "국내 대상자 수", "מספר המשתתפים בעולם": "전 세계 대상자 수", "צורת מתן": "투여경로",
+    "סטטוס רישום מוצר המחקר": "시험약 등록 상태", "תקציר המחקר": "연구 요약", "שם המחקר": "연구 제목", "התוויה": "적응증",
+    "שם מוצר מסחרי": "상품명", "שם מוצר גנרי": "일반명", "קישור לאתר NIH": "NCT 번호",
+  };
+  const VALUE_KO = {
+    排队待审评: "심사 대기", 审评中: "심사 중", 审评完毕: "심사 완료", 在审批: "승인 심사 중", 待审批: "승인 대기", 审批完毕: "승인 완료",
+    已发件: "결과 송달", 已批准: "승인", 进行中: "진행 중", 招募中: "모집 중", 尚未招募: "모집 전", 已完成: "완료", 招募完成: "모집 완료",
+    主动暂停: "자진 중단", 主动终止: "자진 종료", "מגייס": "모집 중", "טרם החל גיוס": "모집 전", "סיום מחקר": "연구 종료",
+    "הסתיים גיוס": "모집 종료", "רשום": "등록", "מבוטל": "취소", RECRUITING: "모집 중", NOT_YET_RECRUITING: "모집 전",
+    ACTIVE_NOT_RECRUITING: "진행 중(모집 종료)", COMPLETED: "완료", TERMINATED: "조기 종료", WITHDRAWN: "철회", SUSPENDED: "일시 중단",
+    ENROLLING_BY_INVITATION: "초청 모집", UNKNOWN: "알 수 없음",
+  };
+  const fieldKo = (k) => FIELD_KO[k] || FIELD_KO[String(k).trim()] || k;
+  const valKo = (v) => {
+    if (v == null || v === "") return "없음";
+    if (Array.isArray(v)) return `${v.length}건`;
+    if (typeof v === "object") return "내용 있음";
+    const s = String(v).trim(); const k = VALUE_KO[s];
+    const t = s.length > 40 ? s.slice(0, 40) + "…" : s;
+    return k ? `${k}(${t})` : t;
+  };
+  /* 변경 요약: [{label, text}] — 목록·표 항목은 건수·내용 갱신으로, 값은 '이전 → 이후'로 */
+  function changeSummary(c) {
+    const b = c.before || {}, a = c.after || {};
+    return (c.changed_fields || []).map((f) => {
+      const x = b[f], y = a[f], lab = fieldKo(f);
+      if (x === undefined || x === null || x === "") return { label: lab, text: `새로 추가: ${valKo(y)}` };
+      if (y === undefined || y === null || y === "") return { label: lab, text: `삭제됨(이전: ${valKo(x)})` };
+      if (Array.isArray(x) || Array.isArray(y)) {
+        const nx = Array.isArray(x) ? x.length : 0, ny = Array.isArray(y) ? y.length : 0;
+        return { label: lab, text: nx === ny ? `내용 갱신(${ny}건)` : `${nx}건 → ${ny}건` };
+      }
+      if (typeof x === "object" || typeof y === "object") return { label: lab, text: "세부 내용 갱신" };
+      return { label: lab, text: `${valKo(x)} → ${valKo(y)}` };
+    });
+  }
+
   /* ---------------- 표·상세 ---------------- */
   function itemCell(r) {
     const sub = [...new Set([r.title_en, r.dev_code && !String(r.title || "").startsWith(r.dev_code) ? r.dev_code : null, r.accept_no || r.approval_no].filter(Boolean))];
-    return `<div class="t">${esc(r.title || r.record_key)} ${r.stage === "late" ? '<span class="badge b-late">후기</span>' : ""}</div>
+    return `<div class="t">${esc(r.title || r.record_key)} ${r.stage === "late" ? `<span class="badge b-late" title="${LATE_TIP}">후기</span>` : ""}</div>
       ${sub.length ? `<div class="en">${esc(sub.join(" · "))}</div>` : ""}`;
   }
   function eventCell(r) {
@@ -84,7 +140,7 @@
     host.innerHTML = `<div class="dim"></div><aside class="drawer" role="dialog" aria-label="상세정보">
       <button class="btn x">닫기</button>
       <div class="small">${esc(r.org || srcOrg(r.source_id))} · ${esc(r.source_name || srcName(r.source_id))}</div>
-      <h3>${esc(r.title || r.record_key)} ${r.stage === "late" ? '<span class="badge b-late">후기</span>' : ""}</h3>
+      <h3>${esc(r.title || r.record_key)} ${r.stage === "late" ? `<span class="badge b-late" title="${LATE_TIP}">후기</span>` : ""}</h3>
       ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">공식 원문 열기 ↗</a>` : ""}
       <dl>
         <dt>이벤트</dt><dd>${esc(EV[r.event_type] || r.event_type)}${r.phase ? " · " + esc(PH[r.phase] || r.phase) : ""}</dd>
@@ -100,7 +156,7 @@
       <h4 class="h4">변경 이력</h4>
       ${hist.length ? `<table><tbody>${hist.map((h) => `<tr><td class="num">${esc(fmtTs(h.detected_at))}</td>
         <td>${h.change_type === "new" ? '<span class="badge b-new">신규</span>' : '<span class="badge b-chg">변경</span>'}</td>
-        <td>${esc((h.changed_fields || []).join(", "))}</td></tr>`).join("")}</tbody></table>` : '<div class="small">이력 없음</div>'}
+        <td>${h.change_type === "new" ? "처음 수집" : changeSummary(h).map((x) => `<div><b>${esc(x.label)}</b>: ${esc(x.text)}</div>`).join("")}</td></tr>`).join("")}</tbody></table>` : '<div class="small">이력 없음</div>'}
     </aside>`;
     $(".dim", host).addEventListener("click", close); $(".x", host).addEventListener("click", close);
     document.addEventListener("keydown", onKey);
@@ -136,7 +192,7 @@
     const link = (m) => `<a href="${b}${m.href}" class="${m.k === pageKey ? "on" : ""}">${esc(m.l)}</a>`;
     document.getElementById("app").innerHTML = `
       <header class="hdr">
-        <div class="logo"><b>PHAROS-CN</b><small>중국 의약품 개발·허가정보 조기 탐지 시스템 · See Earlier. Act Faster.</small></div>
+        <div class="logo"><b>PHAROS</b><small>중국·인도·이스라엘 임상·허가정보 자동 수집 시스템</small></div>
         <div class="meta" id="hdrMeta"></div>
         <button id="logout">로그아웃</button>
       </header>
@@ -169,7 +225,7 @@
       const why = roleErr
         ? `권한을 확인하지 못했습니다(오류: ${esc(roleErr.message || roleErr.code || roleErr)}). DB 권한 설정(41_rls.sql)을 확인하세요.`
         : `계정에 조회 권한이 없습니다. 관리자에게 권한을 요청하세요.`;
-      document.getElementById("app").innerHTML = `<div class="login"><h2>PHAROS-CN</h2>
+      document.getElementById("app").innerHTML = `<div class="login"><h2>PHAROS</h2>
         <p>${esc(user ? user.email : "")} ${why}</p><p class="small">사용자 ID: ${esc(user ? user.id : "")}</p><button class="btn" id="out">로그아웃</button></div>`;
       $("#out").addEventListener("click", async () => { await API.signOut(); location.replace(b + "login.html"); });
       return;
@@ -182,6 +238,6 @@
     try { await render(main, { role, user }); } catch (e) { fail(main, e); }
   }
 
-  window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
+  window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, LATE_TIP, changeSummary, fieldKo, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
     srcName, srcOrg, fmtVal, recordTable, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
 })();

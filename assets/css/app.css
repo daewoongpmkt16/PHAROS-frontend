@@ -160,3 +160,8 @@ details.more summary{cursor:pointer;font-weight:700;font-size:15px}
 details summary.small{cursor:pointer;margin-top:10px}
 @media (max-width:1100px){.srcrow{grid-template-columns:30px 1fr 110px 80px 16px}.srcrow .pills{display:none}.k4{grid-template-columns:repeat(2,1fr)}
   .runform{grid-template-columns:1fr 1fr}.days{flex-wrap:wrap}.day{min-width:60px}}
+
+/* 오늘의 신규·변경: 후기 설명, 변경 요약 */
+.legendbox{background:#f3f6fb;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:-6px 0 16px;font-size:13px;line-height:1.7}
+td.chg{font-size:13px;line-height:1.6}td.chg b{color:var(--ink);font-weight:700}
+.b-late{cursor:help}

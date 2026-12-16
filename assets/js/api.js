@@ -61,6 +61,7 @@
         return ok(await range(qb.order("detected_at", { ascending: false }), f));
       },
       async dayCounts(day, source) { return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null })); },
+      async recordById(id) { const { data, error } = await sb.from("v_records").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
       async phaseCounts(from) { return ok(await sb.rpc("dash_phase", { p_from: from || null })); },
       async runs(limit = 80) { return ok(await sb.from("collection_runs").select("*").order("started_at", { ascending: false }).limit(limit)); },
       /* 수집·검증 현황(일자별) — 날짜는 한국 시간 */
@@ -179,6 +180,7 @@
         });
         return Object.values(m).map((x) => ({ phase: x.phase, cnt: x.cnt, ingredients: x.set.size }));
       },
+      async recordById(id) { return D.records.find((r) => r.id === id) || null; },
       async runs() { return D.runs; },
       async runDays(from, to) {
         const m = {};

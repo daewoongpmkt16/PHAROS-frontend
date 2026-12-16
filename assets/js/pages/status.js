@@ -36,7 +36,7 @@
         <div class="ic">⏱</div>
         <div><b>수집 자동 실행</b><div class="small">GitHub 서버 · 예약 실행은 몇 분 늦어질 수 있음</div></div>
         <div class="it"><div class="small">중국 · 이스라엘</div><span class="big">4시간마다</span> <span class="small">매일 08 · 12 · 16 · 20 · 00 · 04시</span> <span class="onp">켜짐</span></div>
-        <div class="it small grow">시각을 바꾸려면 백엔드 저장소의 워크플로 파일(collect-il.yml · collect-daily.yml) cron 을 수정합니다.</div>
+        <div class="it small grow">수집 범위: 출처마다 <b>마지막 수집일(포함)~지금</b>. 이미 있는 자료는 다시 저장하지 않고, 내용이 바뀐 자료만 업데이트합니다.</div>
       </div>
       ${role === "admin" ? `<div class="card" id="runPanel"></div>` : ""}
       <div class="card" id="prog"><div class="loading">진행 상황 확인 중…</div></div>
@@ -125,7 +125,7 @@
         <span class="ico ${ico}">${mark}</span>
         <div><div class="nm">${esc(s.name_ko)}</div><div class="small"><span class="chip org-${esc(s.org)}">${esc(s.org)}</span> ${esc(COUNTRY[s.country] || "")} · ${rs.length ? `${rs.length}회차 · ` : ""}${esc(sum)}</div></div>
         <div class="pills" title="회차별 결과(왼쪽이 이른 시각)">${rs.slice(-96).map((r) => `<span class="pill p-${esc(r.status)}" title="${esc(hm(r.started_at))} ${esc(ST[r.status] || r.status)}"></span>`).join("")}</div>
-        <div class="tm">${rs.length ? `<div class="num">${esc(hm(rs[0].started_at))}${rs.length > 1 ? ` ~ ${esc(hm(lastR.started_at))}` : ""}</div><div class="small">마지막 수집 ${n(fetched)}건</div>` : '<span class="small">-</span>'}</div>
+        <div class="tm">${rs.length ? `<div class="num">${esc(hm(rs[0].started_at))}${rs.length > 1 ? ` ~ ${esc(hm(lastR.started_at))}` : ""}</div><div class="small">마지막 확인 ${n(fetched)}건</div>` : '<span class="small">-</span>'}</div>
         <div class="nw">${rs.length ? `신규 ${n(nw)}<div class="small">변경 ${n(ch)}</div>` : ""}</div>
         <span class="chev">▾</span>
       </div>
@@ -136,10 +136,10 @@
     if (!rs.length) return `<div class="small">이날 실행 기록이 없습니다.${s.last_run_at ? ` 마지막 실행: ${esc(fmtTs(s.last_run_at))} (${esc(ST[s.last_status] || s.last_status || "")})` : ""}</div>`;
     const lastR = rs[rs.length - 1];
     const failed = rs.filter((r) => r.status === "failed");
-    const tbl = `<h4 class="h4 mt0">회차별 결과 (${rs.length}회차)</h4><table class="runs"><thead><tr><th>회차</th><th>시각</th><th>상태</th><th>수집</th><th>신규</th><th>변경</th><th>걸린 시간</th><th>내용</th><th></th></tr></thead><tbody>
+    const tbl = `<h4 class="h4 mt0">회차별 결과 (${rs.length}회차)</h4><table class="runs"><thead><tr><th>회차</th><th>시각</th><th>상태</th><th title="사이트에서 확인한 건수">확인</th><th>신규 저장</th><th>변경 업데이트</th><th title="이미 있는 자료와 같아 저장하지 않은 건수">동일(저장 안 함)</th><th>걸린 시간</th><th>내용</th><th></th></tr></thead><tbody>
       ${rs.map((r, i) => `<tr><td class="num">${i + 1}회차</td><td class="num">${esc(hm(r.started_at))}${r.finished_at ? ` ~ ${esc(hm(r.finished_at))}` : ""}</td>
         <td><span class="st st-${esc(r.status)}">${esc(ST[r.status] || r.status)}</span></td><td class="num">${n(r.fetched)}</td>
-        <td class="num">${n(r.new_count)}</td><td class="num">${n(r.changed_count)}</td><td class="num">${esc(dur(r.started_at, r.finished_at))}</td>
+        <td class="num">${n(r.new_count)}</td><td class="num">${n(r.changed_count)}</td><td class="num">${r.same_count == null ? "-" : n(r.same_count)}</td><td class="num">${esc(dur(r.started_at, r.finished_at))}</td>
         <td class="small maxw2">${esc(r.message || "")}</td><td>${r.run_url ? `<a href="${esc(r.run_url)}" target="_blank" rel="noopener noreferrer">실행 기록 ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>`;
     let need;
     if (lastR.status === "failed") need = `<div class="needfix bad"><b>지금 확인이 필요한 실패</b><div>${esc(fmtTs(lastR.started_at))} · ${esc(lastR.message || "사유 없음")}</div></div>`;
