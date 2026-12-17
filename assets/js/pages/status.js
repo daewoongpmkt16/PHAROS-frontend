@@ -3,14 +3,16 @@
 (function () {
   const { $, $$, esc, n, fmtTs, addDays, today, qs, ST, fail, applyWidths } = UI;
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
-  const COUNTRY = { CN: "중국", IL: "이스라엘" };
+  const COUNTRY = { CN: "중국", IN: "인도", IL: "이스라엘" };
   const RUN_TARGETS = [
     ["이스라엘", [["il", "이스라엘 전체 (MOH·의약품 DB·임상)"], ["il_idr", "의약품 DB (목록·상세·성분·설명서)"],
                  ["il_trial", "임상 (MyTrial·ClinicalTrials.gov)"], ["il_moh", "MOH 공시 (신규 허가·심사 중 성분)"]]],
+    ["인도", [["in", "인도 전체 (CDSCO 공시 13개 메뉴·임상)"], ["in_cdsco", "CDSCO 공시 (CT 승인·SEC·신규 허가·바이오·심사 대기)"],
+             ["in_trial", "임상 (ClinicalTrials.gov 인도)"]]],
     ["중국", [["cn", "중국 전체 (NMPA·CDE·목록집·임상)"], ["nmpa", "NMPA 송달정보·의약품 DB"], ["cde", "CDE 정보공개"],
              ["catalog", "CDE 목록집"], ["ctr", "임상시험 등록 플랫폼"]]],
   ];
-  const WF = { "collect-il.yml": "이스라엘 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집" };
+  const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집" };
   const EVT = { schedule: "자동", workflow_dispatch: "화면·버튼", push: "코드 반영" };
 
   const S = { view: qs().get("view") || "day", day: qs().get("day") || today(), c: qs().get("c") || "all", open: new Set() };
@@ -35,7 +37,7 @@
       <div class="card sched">
         <div class="ic">⏱</div>
         <div><b>수집 자동 실행</b><div class="small">GitHub 서버 · 예약 실행은 몇 분 늦어질 수 있음</div></div>
-        <div class="it"><div class="small">중국 · 이스라엘</div><span class="big">4시간마다</span> <span class="small">매일 08 · 12 · 16 · 20 · 00 · 04시</span> <span class="onp">켜짐</span></div>
+        <div class="it"><div class="small">중국 · 인도 · 이스라엘</div><span class="big">4시간마다</span> <span class="small">매일 08 · 12 · 16 · 20 · 00 · 04시</span> <span class="onp">켜짐</span></div>
         <div class="it small grow">수집 범위: 출처마다 <b>마지막 수집일(포함)~지금</b>. 이미 있는 자료는 다시 저장하지 않고, 내용이 바뀐 자료만 업데이트합니다.</div>
       </div>
       ${role === "admin" ? `<div class="card" id="runPanel"></div>` : ""}
@@ -50,7 +52,7 @@
   }
 
   function countryChips() {
-    return `<div class="tabs mb0" id="cc">${[["all", "전체"], ["CN", "중국"], ["IL", "이스라엘"]].map(([k, l]) => `<button data-k="${k}" class="${S.c === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    return `<div class="tabs mb0" id="cc">${[["all", "전체"], ["CN", "중국"], ["IN", "인도"], ["IL", "이스라엘"]].map(([k, l]) => `<button data-k="${k}" class="${S.c === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   }
   function bindChips(el, again) { $$("#cc button", el).forEach((b) => b.addEventListener("click", () => { S.c = b.dataset.k; sync(); again(); })); }
 
@@ -188,13 +190,13 @@
     p.innerHTML = `<div class="listhead nb"><h2>지금 수집 실행</h2><span class="small">예약 시각을 기다리지 않고 바로 모읍니다 (관리자)</span></div>
       <div class="runform">
         <div><label for="rt">출처</label><select id="rt" class="full">${RUN_TARGETS.map(([g, opts]) => `<optgroup label="${esc(g)}">${opts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</optgroup>`).join("")}</select></div>
-        <div><label for="rs">수집 기간 시작일 <span class="small">(이스라엘)</span></label><input type="date" id="rs" class="full" max="${esc(today())}"></div>
+        <div><label for="rs">수집 기간 시작일 <span class="small">(이스라엘·인도)</span></label><input type="date" id="rs" class="full" max="${esc(today())}"></div>
         <label class="chk"><input type="checkbox" id="rd"> DB 저장 없이 확인만</label>
         <button class="btn go" id="rgo">지금 수집 실행</button>
       </div>
-      <p class="small mb0">시작일을 비우면 최근 2년입니다(이스라엘만 적용). GitHub 서버에서 실행되어 보통 수 분~수십 분 걸리고, 같은 대상은 3분에 한 번만 요청됩니다. 진행 상황은 바로 아래에서 확인합니다.</p>
+      <p class="small mb0">시작일을 비우면 처음은 최근 2년, 이후는 마지막 수집일부터입니다(이스라엘·인도만 적용). GitHub 서버에서 실행되어 보통 수 분~수십 분 걸리고, 같은 대상은 3분에 한 번만 요청됩니다. 진행 상황은 바로 아래에서 확인합니다.</p>
       <div id="rmsg"></div>`;
-    const sync2 = () => { const il = $("#rt").value.startsWith("il"); $("#rs").disabled = !il; if (!il) $("#rs").value = ""; };
+    const sync2 = () => { const il = /^(il|in)/.test($("#rt").value); $("#rs").disabled = !il; if (!il) $("#rs").value = ""; };
     $("#rt").addEventListener("change", sync2); sync2();
     $("#rgo").addEventListener("click", async () => {
       const btn = $("#rgo"), msg = $("#rmsg"), sel = $("#rt");
@@ -259,7 +261,7 @@
         <h4 class="h4">항목 채움률(%)</h4><table class="plain"><thead><tr><th>출처</th><th>건수</th>${F.map((f) => `<th>${f[1]}</th>`).join("")}</tr></thead><tbody>
         ${fill.slice().sort((a, b) => src.findIndex((s) => s.id === a.source_id) - src.findIndex((s) => s.id === b.source_id)).map((r) => `<tr><td>${esc(UI.srcName(r.source_id))}</td><td class="num">${n(r.total)}</td>
           ${F.map((f) => `<td class="num ${cls(r[f[0]])}">${r[f[0]] == null ? "-" : esc(r[f[0]])}</td>`).join("")}</tr>`).join("")}</tbody></table>
-        <p class="small">출처마다 공개하지 않는 항목이 있습니다(예: IND 묵시허가는 승인일 미공개, 이스라엘 허가심사 중 성분은 성분·ATC만 공개). 낮은 값이 곧 오류는 아닙니다.</p>`;
+        <p class="small">출처마다 공개하지 않는 항목이 있습니다(예: IND 묵시허가는 승인일 미공개, 이스라엘 허가심사 중 성분은 성분·ATC만 공개, 인도 CDSCO 공지는 PDF 표가 없는 문서도 있음). 낮은 값이 곧 오류는 아닙니다.</p>`;
     } catch (e) { box.innerHTML = ""; fail(box, e); }
   }
 

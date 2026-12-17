@@ -25,11 +25,14 @@
     { k: "listed", l: "허가 의약품·목록집", src: ["cn_cde_listed", "cn_cde_catalog"] },
     { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr"] },
     { k: "il", l: "이스라엘", src: ["il_moh_new", "il_moh_molecules", "il_idr_list", "il_idr_detail", "il_idr_ingredient",
-                                   "il_idr_leaflet", "il_mytrial", "il_ctgov"] } ];
+                                   "il_idr_leaflet", "il_mytrial", "il_ctgov"] },
+    { k: "in", l: "인도", src: ["in_cdsco_ct", "in_cdsco_gct", "in_cdsco_sec", "in_cdsco_newdrug", "in_cdsco_addl",
+                               "in_cdsco_rdna_ct", "in_cdsco_rdna_mm", "in_cdsco_vac_ct", "in_cdsco_vac_mfg", "in_cdsco_vac_par",
+                               "in_cdsco_scc_ct", "in_cdsco_scc_mfg", "in_cdsco_pendency", "in_ctgov"] } ];
 
   const MENU = [
     { k: "today", href: "index.html", l: "1. 오늘의 신규·변경 정보" },
-    { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·이스라엘)" },
+    { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·인도·이스라엘)" },
     { k: "phase", href: "phase.html", l: "3. 개발 단계별 현황" },
     { k: "watch", href: "watch.html", l: "4. 관심 품목 추적" },
     { k: "alerts", href: "alerts.html", l: "5. 알림 이력" },

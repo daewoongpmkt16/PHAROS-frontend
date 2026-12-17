@@ -9,7 +9,7 @@
     main.innerHTML = `<h1>오늘의 신규 임상·허가</h1>
       <p class="sub">후기 개발 단계 자료를 먼저 보여줍니다. 공식 일자가 기준일인 이벤트와, 기준일에 새로 확보한 과거 자료를 구분합니다.</p>
       <div class="legendbox"><span class="badge b-late">후기</span> <b>후기 개발 단계</b> — 임상 2상·2/3상·3상, 허가 신청·심사, 품목 허가·등록처럼 <b>시장 출시에 가까운 단계</b>의 자료입니다.
-        출처와 단계로 자동 분류합니다(예: 중국 품목허가·허가신청, 2상 이상 임상, 이스라엘 의약품 등록 정보는 후기). 표시가 없으면 IND·1상·지정 공시 등 초기 단계입니다.</div>
+        출처와 단계로 자동 분류합니다(예: 중국 품목허가·허가신청, 2상 이상 임상, 이스라엘 의약품 등록 정보, 인도 신규·추가 허가는 후기). 표시가 없으면 IND·1상·지정 공시 등 초기 단계입니다.</div>
       <div class="card"><div class="bar">
         <label for="d">기준일</label><input type="date" id="d" value="${esc(d)}">
         <select id="src">${sourceOptions(S.source)}</select>

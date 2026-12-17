@@ -125,15 +125,18 @@
     const DSRC = D.sources.concat([
       { id: "il_idr_detail", org: "IDR", name_ko: "의약품 DB – 개별 의약품 상세", country: "IL", sort_order: 240 },
       { id: "il_mytrial", org: "MOH", name_ko: "임상시험(MyTrial) 검색·상세", country: "IL", sort_order: 270 },
-      { id: "il_moh_new", org: "MOH", name_ko: "신규 허가 의약품 공시", country: "IL", sort_order: 210 }]);
+      { id: "il_moh_new", org: "MOH", name_ko: "신규 허가 의약품 공시", country: "IL", sort_order: 210 },
+      { id: "in_cdsco_ct", org: "CDSCO", name_ko: "임상시험 승인(CT Approvals)", country: "IN", sort_order: 310 },
+      { id: "in_cdsco_sec", org: "CDSCO", name_ko: "전문가위원회(SEC) 권고·회의록", country: "IN", sort_order: 330 },
+      { id: "in_ctgov", org: "CTGOV", name_ko: "임상시험 – ClinicalTrials.gov 인도", country: "IN", sort_order: 440 }]);
     D.sources = DSRC;
     const demoRuns = []; let rid = 1;
     for (let k = 6; k >= 0; k--) {
       const day = new Date(Date.parse(D.today + "T00:00:00+09:00") - k * 86400e3 + 9 * 3600e3).toISOString().slice(0, 10);
       DSRC.forEach((s, i) => {
-        const times = s.country === "IL" ? 6 : 1;
+        const times = s.country === "CN" ? 1 : 6;
         for (let t = 0; t < times; t++) {
-          const hh = s.country === "IL" ? 1 + t * 3 : 8, st = s.id === "il_moh_new" ? "blocked" : (k === 2 && i === 3 && t === 0) ? "failed" : (i % 5 === 1 ? "partial" : "success");
+          const hh = s.country === "CN" ? 8 : (s.country === "IN" ? 0 : 1) + t * 4, st = s.id === "il_moh_new" ? "blocked" : (k === 2 && i === 3 && t === 0) ? "failed" : (i % 5 === 1 ? "partial" : "success");
           const at = `${day}T${String(hh).padStart(2, "0")}:${String(10 + i).padStart(2, "0")}:00+09:00`;
           demoRuns.push({ id: rid++, day, source_id: s.id, started_at: at, finished_at: at, status: st, fetched: 20 + i,
             new_count: st === "success" || st === "partial" ? (i * 3 + k) % 9 : 0, changed_count: (i + k) % 3,
