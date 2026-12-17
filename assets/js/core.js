@@ -23,7 +23,7 @@
     { k: "all", l: "전체" }, { k: "approval", l: "품목허가·허가 DB", src: ["cn_nmpa_notice", "cn_nmpa_db_dom", "cn_nmpa_db_imp"] },
     { k: "ind", l: "IND·신청·지정", src: ["cn_cde_ind", "cn_cde_accept", "cn_cde_btd", "cn_cde_priority"] },
     { k: "listed", l: "허가 의약품·목록집", src: ["cn_cde_listed", "cn_cde_catalog"] },
-    { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr"] },
+    { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr", "cn_ctgov"] },
     { k: "il", l: "이스라엘", src: ["il_moh_new", "il_moh_molecules", "il_idr_list", "il_idr_detail", "il_idr_ingredient",
                                    "il_idr_leaflet", "il_mytrial", "il_ctgov"] },
     { k: "in", l: "인도", src: ["in_cdsco_ct", "in_cdsco_gct", "in_cdsco_sec", "in_cdsco_newdrug", "in_cdsco_addl",
