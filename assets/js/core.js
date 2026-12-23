@@ -45,6 +45,22 @@
   const srcName = (id) => (SOURCES.find((s) => s.id === id) || {}).name_ko || id;
   const srcOrg = (id) => (SOURCES.find((s) => s.id === id) || {}).org || "";
   const shortBasis = (b) => (b || "").replace(/\(.*?\)/g, "").replace(/—.*/, "").trim() || "공식 일자";
+  /* 원문 항목 값 보기 좋게: 목록 → 쉼표, 묶음 → '이름: 값' 줄, 표(묶음 목록) → 줄마다 한 행. 글자는 모두 esc */
+  const prettyVal = (v, depth = 0) => {
+    if (v == null || v === "") return "-";
+    if (Array.isArray(v)) {
+      if (!v.length) return "-";
+      if (v.every((x) => x == null || typeof x !== "object")) return esc(v.join(", "));
+      return v.slice(0, 20).map((x, i) => `<div class="kv-row">${i + 1}. ${prettyVal(x, depth + 1)}</div>`).join("")
+        + (v.length > 20 ? `<div class="muted">… 외 ${v.length - 20}행</div>` : "");
+    }
+    if (typeof v === "object") {
+      const parts = Object.entries(v).filter(([, x]) => x != null && x !== "" && !(Array.isArray(x) && !x.length));
+      if (depth) return parts.map(([k, x]) => `<b>${esc(k)}</b> ${prettyVal(x, depth + 1)}`).join(" · ");
+      return parts.map(([k, x]) => `<div class="kv-row"><b>${esc(k)}</b>: ${prettyVal(x, depth + 1)}</div>`).join("") || "-";
+    }
+    return esc(v);
+  };
   const fmtVal = (v) => (v == null ? "없음" : typeof v === "object" ? JSON.stringify(v).slice(0, 40) : String(v).slice(0, 40));
 
   /* 후기 = 출시에 가까운 개발 단계(수집기가 출처·단계로 자동 분류) */
@@ -103,6 +119,46 @@
     });
   }
 
+  /* ---------------- 인도 CDSCO: 출처별로 보고 싶은 항목(BD 정리표 기준) ---------------- */
+  const D = (k) => (r) => (r.data || {})[k];
+  const F = {
+    name: ["의약품명", (r) => r.title], ing: ["성분명", (r) => r.ingredient || D("성분명")(r)], form: ["제형", (r) => D("제형")(r) || D("투여경로")(r)],
+    str: ["함량", (r) => D("함량")(r) || D("성분·함량")(r)], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
+    phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
+    no: ["승인·허가 번호", (r) => r.approval_no || r.accept_no], appr: ["허가일", (r) => r.official_date],
+    ctday: ["승인일(공시일)", (r) => r.official_date], type: ["신청 유형", D("신청 유형")], agenda: ["심사 안건", D("심사 안건")],
+    rec: ["권고 결과", (r) => D("권고 결과")(r) || r.status], field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
+    trial: ["시험 제목", D("시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
+    app: ["신청 번호·신청일", (r) => [D("신청 번호")(r), D("신청일")(r)].filter(Boolean).join(" · ")],
+    remark: ["비고·진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
+  };
+  const KEY_VIEW = {
+    in_cdsco_newdrug: ["name", "ing", "form", "str", "ind", "co", "appr"],
+    in_cdsco_addl: ["name", "ing", "form", "str", "ind", "co", "appr", "remark"],
+    in_cdsco_sec: ["name", "co", "ind", "type", "phase", "agenda", "rec", "field", "meet"],
+    in_cdsco_ct: ["name", "code", "co", "ind", "phase", "no", "ctday", "trial", "n", "proto", "app"],
+    in_cdsco_gct: ["name", "code", "co", "ind", "phase", "no", "ctday", "trial", "n", "proto", "app"],
+    in_cdsco_rdna_ct: ["name", "co", "ind", "phase", "ctday", "no", "trial"],
+    in_cdsco_rdna_mm: ["name", "ing", "form", "str", "co", "ind", "appr", "no"],
+    in_cdsco_vac_ct: [["name", "백신명"], "co", "ind", "phase", "ctday", "no"],
+    in_cdsco_vac_mfg: [["name", "백신명"], "co", "ind", "form", "str", "appr", "no", "remark"],
+    in_cdsco_vac_par: [["name", "백신명"], "co", "ind", "form", "str", "appr"],
+    in_cdsco_scc_ct: [["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctday", "no", "trial"],
+    in_cdsco_scc_mfg: [["name", "세포·유전자치료제명"], "co", "ind", "appr", "no"],
+    in_cdsco_pendency: ["name", "co", "remark", "appr"],
+  };
+  const HIDE_RAW = new Set(["PDF 분석", "본문 일부", "PDF 표", "원문 줄", "PDF URL", "메뉴 주소"]);
+  function keyView(r) {
+    const spec = KEY_VIEW[r.source_id];
+    if (!spec) return "";
+    return spec.map((x) => {
+      const [k, label] = Array.isArray(x) ? x : [x, null];
+      const [l, get] = F[k];
+      const v = get(r);
+      return `<dt>${esc(label || l)}</dt><dd>${v == null || v === "" ? '<span class="muted">-</span>' : prettyVal(v)}</dd>`;
+    }).join("");
+  }
+
   /* ---------------- 표·상세 ---------------- */
   function itemCell(r) {
     const sub = [...new Set([r.title_en, r.dev_code && !String(r.title || "").startsWith(r.dev_code) ? r.dev_code : null, r.accept_no || r.approval_no].filter(Boolean))];
@@ -139,12 +195,18 @@
     const onKey = (e) => { if (e.key === "Escape") close(); };
     let hist = [];
     try { hist = (await API.changes({ recordId: r.id, pageSize: 20 })).rows; } catch (e) { /* 이력 없음 */ }
-    const data = Object.entries(r.data || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</dd>`).join("");
+    const kv = keyView(r);
+    const raw = Object.entries(r.data || {}).filter(([k]) => !kv || !HIDE_RAW.has(k));
+    const data = raw.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${prettyVal(v)}</dd>`).join("");
+    const proof = kv ? Object.entries(r.data || {}).filter(([k]) => HIDE_RAW.has(k))
+      .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${prettyVal(v)}</dd>`).join("") : "";
     host.innerHTML = `<div class="dim"></div><aside class="drawer" role="dialog" aria-label="상세정보">
       <button class="btn x">닫기</button>
       <div class="small">${esc(r.org || srcOrg(r.source_id))} · ${esc(r.source_name || srcName(r.source_id))}</div>
       <h3>${esc(r.title || r.record_key)} ${r.stage === "late" ? `<span class="badge b-late" title="${LATE_TIP}">후기</span>` : ""}</h3>
       ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">공식 원문 열기 ↗</a>` : ""}
+      ${kv ? `<h4 class="h4">주요 항목</h4><dl class="key-view">${kv}</dl>
+      <details class="more"><summary>수집 정보 더 보기(이벤트·확인 일시·원문 항목)</summary>` : ""}
       <dl>
         <dt>이벤트</dt><dd>${esc(EV[r.event_type] || r.event_type)}${r.phase ? " · " + esc(PH[r.phase] || r.phase) : ""}</dd>
         <dt>공식 일자</dt><dd>${esc(r.official_date || "없음")} <span class="small">${esc(r.date_basis || "")}</span></dd>
@@ -156,6 +218,8 @@
         <dt>접수번호(受理号)</dt><dd>${esc(r.accept_no || "-")}</dd><dt>허가번호(批准文号)</dt><dd>${esc(r.approval_no || "-")}</dd>
       </dl>
       <h4 class="h4">원문 항목</h4><dl>${data || "<dd>-</dd>"}</dl>
+      ${proof ? `<h4 class="h4">PDF 분석 근거</h4><dl>${proof}</dl>` : ""}
+      ${kv ? "</details>" : ""}
       <h4 class="h4">변경 이력</h4>
       ${hist.length ? `<table><tbody>${hist.map((h) => `<tr><td class="num">${esc(fmtTs(h.detected_at))}</td>
         <td>${h.change_type === "new" ? '<span class="badge b-new">신규</span>' : '<span class="badge b-chg">변경</span>'}</td>
