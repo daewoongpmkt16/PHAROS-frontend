@@ -173,3 +173,12 @@ td.chg{font-size:13px;line-height:1.6}td.chg b{color:var(--ink);font-weight:700}
 .key-view dd{font-weight:500}
 details.more{margin-top:14px;border-top:1px solid var(--line,#e5e7eb);padding-top:8px}
 details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;padding:4px 0}
+/* 수집 현황: 자동 수집 불가 출처 */
+.srcrow.off{background:#fafafa}
+.srcrow.off .nm{color:#6b7280}
+.ico.off{background:#e5e7eb;color:#6b7280}
+.offlab{color:#6b7280}
+.srcrow .why,.srcrow .alt{margin-top:2px;line-height:1.45}
+.srcrow .alt{color:#2563eb}
+.detail dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0}
+.detail dl.kv dt{color:#6b7280}

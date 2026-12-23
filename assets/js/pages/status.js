@@ -108,7 +108,27 @@
     }));
   }
 
+  /* 자동 수집하지 않는 출처(sources.enabled = false): 불가 사유와 대체 출처를 함께 보여 줌 */
+  function offRow(s) {
+    const open = S.open.has(s.id);
+    return `<div class="srcrow off ${open ? "open" : ""}" data-id="${esc(s.id)}">
+        <span class="ico off">✕</span>
+        <div><div class="nm">${esc(s.name_ko)}</div><div class="small"><span class="chip org-${esc(s.org)}">${esc(s.org)}</span> ${esc(COUNTRY[s.country] || "")} · <b class="offlab">자동 수집 불가</b></div>
+          <div class="small why">사유: ${esc(s.unavailable_reason || "확인 필요")}</div>
+          <div class="small alt">대체: ${esc(s.alternative || "없음")}</div></div>
+        <div class="pills"></div><div class="tm"><span class="small">-</span></div><div class="nw"></div>
+        <span class="chev">▾</span>
+      </div>
+      <div class="detail" ${open ? "" : "hidden"}><dl class="kv">
+        <dt>원래 출처</dt><dd>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name_cn || s.url)} ↗</a>` : "-"}</dd>
+        <dt>수집 불가 사유</dt><dd>${esc(s.unavailable_reason || "확인 필요")}</dd>
+        <dt>대체 출처</dt><dd>${esc(s.alternative || "없음")}</dd>
+        ${s.last_run_at ? `<dt>마지막 실행 기록</dt><dd>${esc(fmtTs(s.last_run_at))} (${esc(ST[s.last_status] || s.last_status || "")})</dd>` : ""}
+      </dl></div>`;
+  }
+
   function srcRow(s, rs) {
+    if (s.enabled === false) return offRow(s);
     const lastR = rs[rs.length - 1];
     const failed = rs.filter((r) => r.status === "failed").length;
     let ico = "none", mark = "–", sum = "기록 없음";
