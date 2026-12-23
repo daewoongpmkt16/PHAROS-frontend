@@ -10,7 +10,7 @@
     ["인도", [["in", "인도 전체 (CDSCO 공시 13개 메뉴·임상)"], ["in_cdsco", "CDSCO 공시 (CT 승인·SEC·신규 허가·바이오·심사 대기)"],
              ["in_trial", "임상 (ClinicalTrials.gov 인도)"]]],
     ["중국", [["cn", "중국 전체 (NMPA·CDE·목록집·임상)"], ["nmpa", "NMPA 송달정보·의약품 DB"], ["cde", "CDE 정보공개"],
-             ["catalog", "CDE 목록집"], ["ctr", "임상시험 등록 플랫폼"], ["cn_ctgov", "임상 (ClinicalTrials.gov 중국)"]]],
+             ["catalog", "CDE 목록집"], ["ctr", "임상시험 등록 플랫폼"], ["cn_ctgov", "임상 (ClinicalTrials.gov 중국)"], ["cn_disc", "상장사 공시 (임상 승인·허가)"]]],
   ];
   const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집" };
   const EVT = { schedule: "자동", workflow_dispatch: "화면·버튼", push: "코드 반영" };

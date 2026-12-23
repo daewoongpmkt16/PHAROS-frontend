@@ -15,7 +15,7 @@
 
   const EV = { APPROVAL: "품목허가", DB_DOMESTIC: "허가 상세(국산)", DB_IMPORT: "허가 상세(수입)", IND: "IND 묵시허가",
     APPLICATION: "허가·임상 신청", BTD: "혁신치료 지정", PRIORITY: "우선심사 공시", LISTED: "허가 의약품 공개",
-    CATALOG: "목록집 수록", REVIEW: "심사 진행", TRIAL: "임상시험 등록",
+    CATALOG: "목록집 수록", REVIEW: "심사 진행", TRIAL: "임상시험 등록", NOTICE: "공시·기타",
     REGISTRY: "허가 의약품 목록", DETAIL: "의약품 상세", INGREDIENT: "유효성분", LEAFLET: "제품설명서·추가정보" };
   const PH = { P1: "임상 1상", "P1/2": "임상 1/2상", P2: "임상 2상", "P2/3": "임상 2/3상", P3: "임상 3상", P4: "임상 4상", BE: "생동성(BE)", 기타: "기타", 미확인: "단계 미확인" };
   const ST = { success: "수집 성공", partial: "일부 수집", failed: "수집 실패", blocked: "접속 차단", running: "실행 중", none: "기록 없음" };
@@ -24,6 +24,7 @@
     { k: "ind", l: "IND·신청·지정", src: ["cn_cde_ind", "cn_cde_accept", "cn_cde_btd", "cn_cde_priority"] },
     { k: "listed", l: "허가 의약품·목록집", src: ["cn_cde_listed", "cn_cde_catalog"] },
     { k: "review", l: "심사 진행", src: ["cn_cde_review"] }, { k: "trial", l: "임상시험", src: ["cn_ctr", "cn_ctgov"] },
+    { k: "cndisc", l: "중국 상장사 공시", src: ["cn_disc_a", "cn_disc_hk"] },
     { k: "il", l: "이스라엘", src: ["il_moh_new", "il_moh_molecules", "il_idr_list", "il_idr_detail", "il_idr_ingredient",
                                    "il_idr_leaflet", "il_mytrial", "il_ctgov"] },
     { k: "in", l: "인도", src: ["in_cdsco_ct", "in_cdsco_gct", "in_cdsco_sec", "in_cdsco_newdrug", "in_cdsco_addl",
@@ -131,6 +132,9 @@
     trial: ["시험 제목", D("시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
     app: ["신청 번호·신청일", (r) => [D("신청 번호")(r), D("신청일")(r)].filter(Boolean).join(" · ")],
     remark: ["비고·진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
+    ev: ["사건", (r) => (r.event_type === "IND" ? "임상시험 승인(IND)" : EV[r.event_type] || r.event_type)], reg: ["규제기관", D("규제기관")], spec: ["규격", D("규격")],
+    acc: ["접수번호", (r) => r.accept_no], cert: ["통지서·증서 번호", (r) => r.approval_no], concl: ["심사 결론", D("심사 결론")],
+    disc: ["공시일", (r) => r.official_date], dtitle: ["공시 제목", D("공시 제목")],
   };
   const KEY_VIEW = {
     in_cdsco_newdrug: ["name", "ing", "form", "str", "ind", "co", "appr"],
@@ -146,8 +150,10 @@
     in_cdsco_scc_ct: [["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctday", "no", "trial"],
     in_cdsco_scc_mfg: [["name", "세포·유전자치료제명"], "co", "ind", "appr", "no"],
     in_cdsco_pendency: ["name", "co", "remark", "appr"],
+    cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle"],
+    cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle"],
   };
-  const HIDE_RAW = new Set(["PDF 분석", "본문 일부", "PDF 표", "원문 줄", "PDF URL", "메뉴 주소"]);
+  const HIDE_RAW = new Set(["PDF 분석", "본문 일부", "PDF 표", "원문 줄", "PDF URL", "메뉴 주소"]);   // 주요 항목이 있는 출처에서 접어 두는 근거 칸
   function keyView(r) {
     const spec = KEY_VIEW[r.source_id];
     if (!spec) return "";
