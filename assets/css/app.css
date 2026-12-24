@@ -211,3 +211,6 @@ details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;pa
 .chipbtn.off{color:#9ca3af;border-style:dashed}
 .chipbtn.off.on{background:#6b7280;color:#fff}
 .keytable td.k-notice{min-width:420px;max-width:640px}
+
+/* 긴 글(효능·효과 등)은 4줄까지만 — 행을 누르면 상세에서 전체 */
+.keytable .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;min-width:260px}

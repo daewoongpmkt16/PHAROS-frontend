@@ -95,8 +95,15 @@
   const srcOrg = (id) => (SOURCES.find((s) => s.id === id) || {}).org || "";
   const shortBasis = (b) => (b || "").replace(/\(.*?\)/g, "").replace(/—.*/, "").trim() || "공식 일자";
   /* 원문 항목 값 보기 좋게: 목록 → 쉼표, 묶음 → '이름: 값' 줄, 표(묶음 목록) → 줄마다 한 행. 글자는 모두 esc */
+  const unent = (x) => String(x).replace(/&(?:amp;)?#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&(?:amp;)?#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/^[\s〇○◯·-]+/, "");
+  /* 식약처 허가정보엔 투여경로 칸이 없어 제형·제품명으로 추정 */
+  const KR_ROUTE = [[/주사|^주$|수액/, "주사"], [/흡입|의료용가스|산소|질소|이산화탄소/, "흡입"], [/점안/, "점안"], [/점이/, "점이"], [/점비|비강/, "비강"],
+    [/좌제|좌약|관장/, "직장·질"], [/패치|첩부|크림|연고|겔|로션|외용|스프레이|에어로솔|파스/, "외용"], [/정|캡슐|시럽|현탁|과립|산$|내용액|액$|츄어블|트로키|젤리/, "경구"]];
+  const krRoute = (form, name) => { for (const t of [form || "", name || ""]) for (const [re, r] of KR_ROUTE) if (t && re.test(t)) return r + "(추정)"; return null; };
   const prettyVal = (v, depth = 0) => {
     if (v == null || v === "") return "-";
+    if (typeof v === "string") v = unent(v);
     if (Array.isArray(v)) {
       if (!v.length) return "-";
       if (v.every((x) => x == null || typeof x !== "object")) return esc(v.join(", "));
@@ -176,9 +183,9 @@
     // 공통: 공시일·문서명·PDF (출처 문서)
     pub: ["공시일", (r) => D("공시일")(r) || r.official_date], doc: ["문서명", D("문서명")], pdf: ["PDF", (r) => D("PDF URL")(r) || r.url],
     name: ["의약품명", (r) => r.title], namecode: ["의약품명·개발코드", (r) => [r.title, r.dev_code && !String(r.title || "").includes(r.dev_code) ? r.dev_code : null].filter(Boolean).join(" · ")],
-    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D2("제형", "제형(추정)")], route: ["투여경로", D("투여경로")],
+    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D2("제형", "제형(추정)")], route: ["투여경로", (r) => D("투여경로")(r) || krRoute(D("제형(추정)")(r), r.title)],
     str: ["함량", D2("함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
-    phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
+    phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : D("임상 단계")(r) || D("임상 종류")(r))], code: ["개발코드", (r) => r.dev_code],
     ctno: ["임상시험 승인번호", (r) => r.approval_no || D("번호")(r)], licno: ["허가번호", (r) => r.approval_no || D("번호")(r)],
     appr: ["허가일", (r) => r.official_date || D("일자")(r)], ctday: ["승인일", (r) => r.official_date || D("일자")(r)],
     valid: ["유효기간", D("유효기간")], withdrawn: ["허가 철회·취소", D("허가 철회·취소")], notice: ["공지 내용", D("본문 일부")],
@@ -197,7 +204,7 @@
     cert: ["통지서·증서 번호", (r) => r.approval_no], concl: ["심사 결론", D("심사 결론")],
     disc: ["공시일", (r) => r.official_date], dtitle: ["공시 제목", D("공시 제목")],
     permitno: ["품목기준코드", (r) => r.approval_no], pstat2: ["허가 상태", (r) => r.status], ind2: ["효능·효과", D("효능·효과")],
-    kring: ["성분명", (r) => r.ingredient], site: ["시험기관", D("시험기관")],
+    kring: ["성분명", (r) => r.ingredient], site: ["시험기관", D("시험기관")], area: ["치료 분야", D("치료 분야")],
   };
   // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
   const C3 = ["pub", "doc", "pdf"];
@@ -216,13 +223,14 @@
     in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
     in_cdsco_pendency: [...C3, "acc", "name", "co", "type", "applday", "pstat"],
     kr_mfds_permit: [["permitno", "품목기준코드"], ["name", "제품명"], "ing", ["str", "함량"], ["form", "제형(추정)"], "route", ["co", "업체명"], "appr", "pstat2", "ind2"],
-    kr_mfds_ct: ["ctday", ["name", "제품명·개발코드"], "kring", "co", "trial", "ind", "phase", "site"],
+    kr_mfds_ct: ["ctday", ["name", "제품명·개발코드"], "kring", "co", "trial", "ind", "area", "phase", "site"],
     cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
     cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
   };
   const keyCols = (sid) => (KEY_VIEW[sid] || []).map((x) => { const [k, label] = Array.isArray(x) ? x : [x, null]; return [label || F[k][0], F[k][1], k]; });
   const keyCell = (k, v) => (v == null || v === "" ? '<span class="muted">-</span>'
-    : k === "pdf" ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">PDF ↗</a>` : prettyVal(v));
+    : k === "pdf" ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">PDF ↗</a>`
+    : typeof v === "string" && v.length > 140 ? `<div class="clamp">${prettyVal(v)}</div>` : prettyVal(v));
   /* 출처 하나를 고르면: 그 출처의 수집 항목을 열로 펼친 표(가로 스크롤) */
   function keyTable(rows, sid) {
     const docs = rows.filter((r) => isDocRow({ ...r, source_id: r.source_id || sid }));
