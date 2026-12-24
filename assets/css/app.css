@@ -182,3 +182,15 @@ details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;pa
 .srcrow .alt{color:#2563eb}
 .detail dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0}
 .detail dl.kv dt{color:#6b7280}
+/* 출처별 수집 항목 표(인도 CDSCO 등): 항목이 많아 가로 스크롤 */
+.srcchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
+.chipbtn{border:1px solid #d1d5db;background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.chipbtn.on{background:#0f2a4a;color:#fff;border-color:#0f2a4a}
+.keywrap{overflow-x:auto;border:1px solid #e5e7eb;border-radius:8px}
+.keytable{min-width:100%;border-collapse:collapse;font-size:12.5px}
+.keytable th{position:sticky;top:0;background:#f8fafc;white-space:nowrap;text-align:left;padding:8px 10px;border-bottom:1px solid #e5e7eb}
+.keytable td{padding:7px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top;max-width:320px;line-height:1.45}
+.keytable tr:hover td{background:#f8fafc;cursor:pointer}
+.keytable td.k-pub,.keytable td.k-pdf,.keytable td.k-phase,.keytable td.k-ctday,.keytable td.k-appr,.keytable td.k-meet{white-space:nowrap}
+.keytable td.k-doc,.keytable td.k-trial,.keytable td.k-rec,.keytable td.k-agenda{min-width:220px}
+.keytable td.k-co,.keytable td.k-ind,.keytable td.k-name,.keytable td.k-namecode,.keytable td.k-maker{min-width:150px}

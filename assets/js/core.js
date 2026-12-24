@@ -122,47 +122,64 @@
 
   /* ---------------- 인도 CDSCO: 출처별로 보고 싶은 항목(BD 정리표 기준) ---------------- */
   const D = (k) => (r) => (r.data || {})[k];
+  const D2 = (...ks) => (r) => { for (const k of ks) { const v = (r.data || {})[k]; if (v != null && v !== "") return v; } return null; };
   const F = {
-    name: ["의약품명", (r) => r.title], ing: ["성분명", (r) => r.ingredient || D("성분명")(r)], form: ["제형", (r) => D("제형")(r) || D("투여경로")(r)],
-    str: ["함량", (r) => D("함량")(r) || D("성분·함량")(r)], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
+    // 공통: 공시일·문서명·PDF (출처 문서)
+    pub: ["공시일", (r) => D("공시일")(r) || r.official_date], doc: ["문서명", D("문서명")], pdf: ["PDF", (r) => D("PDF URL")(r) || r.url],
+    name: ["의약품명", (r) => r.title], namecode: ["의약품명·개발코드", (r) => [r.title, r.dev_code && !String(r.title || "").includes(r.dev_code) ? r.dev_code : null].filter(Boolean).join(" · ")],
+    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D2("제형", "투여경로")],
+    str: ["함량", D2("함량", "성분·함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
     phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
-    no: ["승인·허가 번호", (r) => r.approval_no || r.accept_no], appr: ["허가일", (r) => r.official_date],
-    ctday: ["승인일(공시일)", (r) => r.official_date], type: ["신청 유형", D("신청 유형")], agenda: ["심사 안건", D("심사 안건")],
-    rec: ["권고 결과", (r) => D("권고 결과")(r) || r.status], field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
+    ctno: ["임상시험 승인번호", (r) => r.approval_no || D("번호")(r)], licno: ["허가번호", (r) => r.approval_no || D("번호")(r)],
+    appr: ["허가일", (r) => D("일자")(r) || r.official_date], ctday: ["승인일", (r) => D("일자")(r) || r.official_date],
+    type: ["신청 유형", D("신청 유형")], agenda: ["심사 안건", D("심사 안건")],
+    rec: ["권고 결과", D("권고 결과")], addreq: ["추가자료 요청사항", D("추가자료 요청사항")],
+    field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
     trial: ["시험 제목", D("시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
     app: ["신청 번호·신청일", (r) => [D("신청 번호")(r), D("신청일")(r)].filter(Boolean).join(" · ")],
+    change: ["허가사항 변경내용(적응증·용법용량 등)", D2("허가사항 변경내용", "심사 안건", "진행 상태·비고")],
+    dose: ["용법·용량", D("용법·용량")], maker: ["제조·수입사", (r) => r.company],
+    acc: ["접수번호", (r) => r.accept_no || D("접수번호")(r)], applday: ["신청일", D2("신청일", "일자")],
+    pstat: ["진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
     remark: ["비고·진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
     ev: ["사건", (r) => (r.event_type === "IND" ? "임상시험 승인(IND)" : EV[r.event_type] || r.event_type)], reg: ["규제기관", D("규제기관")], spec: ["규격", D("규격")],
-    acc: ["접수번호", (r) => r.accept_no], cert: ["통지서·증서 번호", (r) => r.approval_no], concl: ["심사 결론", D("심사 결론")],
+    cert: ["통지서·증서 번호", (r) => r.approval_no], concl: ["심사 결론", D("심사 결론")],
     disc: ["공시일", (r) => r.official_date], dtitle: ["공시 제목", D("공시 제목")],
   };
+  // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
+  const C3 = ["pub", "doc", "pdf"];
   const KEY_VIEW = {
-    in_cdsco_newdrug: ["name", "ing", "form", "str", "ind", "co", "appr"],
-    in_cdsco_addl: ["name", "ing", "form", "str", "ind", "co", "appr", "remark"],
-    in_cdsco_sec: ["name", "co", "ind", "type", "phase", "agenda", "rec", "field", "meet"],
-    in_cdsco_ct: ["name", "code", "co", "ind", "phase", "no", "ctday", "trial", "n", "proto", "app"],
-    in_cdsco_gct: ["name", "code", "co", "ind", "phase", "no", "ctday", "trial", "n", "proto", "app"],
-    in_cdsco_rdna_ct: ["name", "co", "ind", "phase", "ctday", "no", "trial"],
-    in_cdsco_rdna_mm: ["name", "ing", "form", "str", "co", "ind", "appr", "no"],
-    in_cdsco_vac_ct: [["name", "백신명"], "co", "ind", "phase", "ctday", "no"],
-    in_cdsco_vac_mfg: [["name", "백신명"], "co", "ind", "form", "str", "appr", "no", "remark"],
-    in_cdsco_vac_par: [["name", "백신명"], "co", "ind", "form", "str", "appr"],
-    in_cdsco_scc_ct: [["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctday", "no", "trial"],
-    in_cdsco_scc_mfg: [["name", "세포·유전자치료제명"], "co", "ind", "appr", "no"],
-    in_cdsco_pendency: ["name", "co", "remark", "appr"],
-    cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle"],
-    cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle"],
+    in_cdsco_ct: [...C3, "ctno", "namecode", "co", "ind", "phase", "ctday"],
+    in_cdsco_gct: [...C3, "trial", "namecode", "co", "ind", "phase", "n", "proto", "app"],
+    in_cdsco_sec: [...C3, "field", "meet", "name", "co", "ind", "type", "phase", "agenda", "rec", "addreq"],
+    in_cdsco_newdrug: [...C3, "name", "ing", "form", "str", "co", "ind", "appr"],
+    in_cdsco_addl: [...C3, "name", "ing", "change", ["appr", "추가 승인일"]],
+    in_cdsco_rdna_ct: [...C3, ["name", "바이오의약품명"], "co", "ind", "phase", "ctday"],
+    in_cdsco_rdna_mm: [...C3, ["name", "바이오의약품명"], "ing", "form", "str", "ind", "co", ["appr", "제조·수입·판매 허가일"]],
+    in_cdsco_vac_ct: [...C3, ["name", "백신명"], "co", "ind", "phase", "ctno", "ctday"],
+    in_cdsco_vac_mfg: [...C3, ["name", "백신명"], "maker", "licno", "appr"],
+    in_cdsco_vac_par: [...C3, ["name", "제품명"], "ing", "co", "form", "str", "ind", "dose"],
+    in_cdsco_scc_ct: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctno", "ctday"],
+    in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
+    in_cdsco_pendency: [...C3, "acc", "name", "co", "type", "applday", "pstat"],
+    cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
+    cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
   };
+  const keyCols = (sid) => (KEY_VIEW[sid] || []).map((x) => { const [k, label] = Array.isArray(x) ? x : [x, null]; return [label || F[k][0], F[k][1], k]; });
+  const keyCell = (k, v) => (v == null || v === "" ? '<span class="muted">-</span>'
+    : k === "pdf" ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">PDF ↗</a>` : prettyVal(v));
+  /* 출처 하나를 고르면: 그 출처의 수집 항목을 열로 펼친 표(가로 스크롤) */
+  function keyTable(rows, sid) {
+    if (!rows.length) return `<div class="empty">해당하는 자료가 없습니다.</div>`;
+    const cols = keyCols(sid);
+    return `<div class="keywrap"><table class="keytable"><thead><tr>${cols.map(([l]) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) =>
+      `<tr data-id="${esc(r.id)}">${cols.map(([, get, k]) => `<td class="k-${k}">${keyCell(k, get(r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
   const HIDE_RAW = new Set(["PDF 분석", "본문 일부", "PDF 표", "원문 줄", "PDF URL", "메뉴 주소"]);   // 주요 항목이 있는 출처에서 접어 두는 근거 칸
   function keyView(r) {
     const spec = KEY_VIEW[r.source_id];
     if (!spec) return "";
-    return spec.map((x) => {
-      const [k, label] = Array.isArray(x) ? x : [x, null];
-      const [l, get] = F[k];
-      const v = get(r);
-      return `<dt>${esc(label || l)}</dt><dd>${v == null || v === "" ? '<span class="muted">-</span>' : prettyVal(v)}</dd>`;
-    }).join("");
+    return keyCols(r.source_id).map(([l, get, k]) => `<dt>${esc(l)}</dt><dd>${keyCell(k, get(r))}</dd>`).join("");
   }
 
   /* ---------------- 표·상세 ---------------- */
@@ -241,6 +258,15 @@
   async function downloadCsv(filter, name) {
     const all = []; let page = 0;
     while (page < 40) { const r = await API.records({ ...filter, page, pageSize: 500 }); all.push(...r.rows); if (r.rows.length < 500) break; page++; }
+    const kc = filter.source && KEY_VIEW[filter.source] ? keyCols(filter.source) : null;
+    if (kc) {                                       // 출처 하나를 골랐으면 그 출처의 수집 항목 그대로
+      const q1 = (v) => { let x = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); if (/^[=+\-@]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };
+      const lines = [kc.map(([l]) => q1(l)).join(",")].concat(all.map((r) => kc.map(([, get]) => q1(get(r))).join(",")));
+      const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${name}_${today()}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return;
+    }
     const cols = ["source_name", "event_type", "stage", "title", "title_en", "ingredient", "dev_code", "company", "indication", "phase", "status",
       "accept_no", "approval_no", "official_date", "date_basis", "first_seen_date", "url"];
     const head = ["출처", "이벤트", "구분", "제품명", "영문명", "성분명", "개발코드", "신청사·개발사", "적응증", "임상 단계", "상태", "접수번호", "허가번호", "공식 일자", "일자 기준", "최초 확인일", "원문"];
@@ -312,5 +338,5 @@
   }
 
   window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, LATE_TIP, changeSummary, fieldKo, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
-    srcName, srcOrg, fmtVal, recordTable, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
+    srcName, srcOrg, fmtVal, recordTable, keyTable, keyCols, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
 })();
