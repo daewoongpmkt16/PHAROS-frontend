@@ -32,7 +32,7 @@
                                "in_cdsco_scc_ct", "in_cdsco_scc_mfg", "in_cdsco_pendency", "in_ctgov"] } ];
 
   /* ---------------- 나라·출처 구분(메뉴 공통) ---------------- */
-  const COUNTRIES = [{ k: "all", l: "전체" }, { k: "CN", l: "중국" }, { k: "IN", l: "인도" }, { k: "IL", l: "이스라엘" }];
+  const COUNTRIES = [{ k: "all", l: "전체" }, { k: "CN", l: "중국" }, { k: "IN", l: "인도" }, { k: "IL", l: "이스라엘" }, { k: "KR", l: "국내" }];
   // 나라 안에서 출처를 묶는 방식(화면 표시 순서). 여기 없는 새 출처는 '기타'로 붙음
   const SRC_GROUPS = {
     CN: [["임상시험", ["cn_ctgov"]], ["상장사 공시(대체 후보)", ["cn_disc_a", "cn_disc_hk"]],
@@ -43,6 +43,7 @@
          ["CDSCO 심사", ["in_cdsco_sec", "in_cdsco_pendency"]], ["임상시험 등록", ["in_ctgov"]]],
     IL: [["보건부(MOH)", ["il_moh_new", "il_moh_molecules"]], ["의약품 DB(IDR)", ["il_idr_list", "il_idr_detail", "il_idr_ingredient", "il_idr_leaflet"]],
          ["임상시험", ["il_mytrial", "il_ctgov"]]],
+    KR: [["식약처(공공데이터포털)", ["kr_mfds_permit", "kr_mfds_ct"]]],
   };
   const cName = (c) => (COUNTRIES.find((x) => x.k === c) || COUNTRIES[0]).l;
   /* 고른 나라는 메뉴를 옮겨도 유지(주소 ?c= 가 있으면 그것이 먼저) */
@@ -175,7 +176,7 @@
     // 공통: 공시일·문서명·PDF (출처 문서)
     pub: ["공시일", (r) => D("공시일")(r) || r.official_date], doc: ["문서명", D("문서명")], pdf: ["PDF", (r) => D("PDF URL")(r) || r.url],
     name: ["의약품명", (r) => r.title], namecode: ["의약품명·개발코드", (r) => [r.title, r.dev_code && !String(r.title || "").includes(r.dev_code) ? r.dev_code : null].filter(Boolean).join(" · ")],
-    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D("제형")], route: ["투여경로", D("투여경로")],
+    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D2("제형", "제형(추정)")], route: ["투여경로", D("투여경로")],
     str: ["함량", D2("함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
     phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
     ctno: ["임상시험 승인번호", (r) => r.approval_no || D("번호")(r)], licno: ["허가번호", (r) => r.approval_no || D("번호")(r)],
@@ -184,7 +185,7 @@
     type: ["신청 유형", D("신청 유형")], agenda: ["심사 안건", D("심사 안건")],
     rec: ["권고 결과", D("권고 결과")], addreq: ["추가자료 요청사항", D("추가자료 요청사항")],
     field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
-    trial: ["시험 제목", D("시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
+    trial: ["시험 제목", D2("시험 제목", "임상시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
     appno: ["신청 번호", D("신청 번호")], appday: ["신청일", D("신청일")], form6: ["서식", D("서식")],
     addind: ["추가 적응증", (r) => r.indication], change: ["기타 변경내용", D2("허가사항 변경내용", "심사 안건", "진행 상태·비고")],
     dose: ["용법·용량", D("용법·용량")],
@@ -195,6 +196,8 @@
     ev: ["사건", (r) => (r.event_type === "IND" ? "임상시험 승인(IND)" : EV[r.event_type] || r.event_type)], reg: ["규제기관", D("규제기관")], spec: ["규격", D("규격")],
     cert: ["통지서·증서 번호", (r) => r.approval_no], concl: ["심사 결론", D("심사 결론")],
     disc: ["공시일", (r) => r.official_date], dtitle: ["공시 제목", D("공시 제목")],
+    permitno: ["품목기준코드", (r) => r.approval_no], pstat2: ["허가 상태", (r) => r.status], ind2: ["효능·효과", D("효능·효과")],
+    kring: ["성분명", (r) => r.ingredient], site: ["시험기관", D("시험기관")],
   };
   // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
   const C3 = ["pub", "doc", "pdf"];
@@ -212,6 +215,8 @@
     in_cdsco_scc_ct: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctno", "ctday"],
     in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
     in_cdsco_pendency: [...C3, "acc", "name", "co", "type", "applday", "pstat"],
+    kr_mfds_permit: [["permitno", "품목기준코드"], ["name", "제품명"], "ing", ["str", "함량"], ["form", "제형(추정)"], "route", ["co", "업체명"], "appr", "pstat2", "ind2"],
+    kr_mfds_ct: ["ctday", ["name", "제품명·개발코드"], "kring", "co", "trial", "ind", "phase", "site"],
     cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
     cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
   };

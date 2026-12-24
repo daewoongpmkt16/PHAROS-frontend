@@ -3,7 +3,7 @@
 (function () {
   const { $, $$, esc, n, fmtTs, addDays, today, qs, ST, fail, applyWidths } = UI;
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
-  const COUNTRY = { CN: "중국", IN: "인도", IL: "이스라엘" };
+  const COUNTRY = { CN: "중국", IN: "인도", IL: "이스라엘", KR: "국내" };
   const RUN_TARGETS = [
     ["이스라엘", [["il", "이스라엘 전체 (MOH·의약품 DB·임상)"], ["il_idr", "의약품 DB (목록·상세·성분·설명서)"],
                  ["il_trial", "임상 (MyTrial·ClinicalTrials.gov)"], ["il_moh", "MOH 공시 (신규 허가·심사 중 성분)"]]],
@@ -11,8 +11,9 @@
              ["in_trial", "임상 (ClinicalTrials.gov 인도)"]]],
     ["중국", [["cn", "중국 전체 (NMPA·CDE·목록집·임상)"], ["nmpa", "NMPA 송달정보·의약품 DB"], ["cde", "CDE 정보공개"],
              ["catalog", "CDE 목록집"], ["ctr", "임상시험 등록 플랫폼"], ["cn_ctgov", "임상 (ClinicalTrials.gov 중국)"], ["cn_disc", "상장사 공시 (임상 승인·허가)"]]],
+    ["국내", [["kr_mfds", "식약처 허가정보·임상 승인 (공공데이터포털 API)"]]],
   ];
-  const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집" };
+  const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집", "collect-kr.yml": "국내 수집" };
   const EVT = { schedule: "자동", workflow_dispatch: "화면·버튼", push: "코드 반영" };
 
   const S = { view: qs().get("view") || "day", day: qs().get("day") || today(), c: qs().get("c") || UI.getCountry(), open: new Set() };
@@ -54,7 +55,7 @@
   }
 
   function countryChips() {
-    return `<div class="tabs mb0" id="cc">${[["all", "전체"], ["CN", "중국"], ["IN", "인도"], ["IL", "이스라엘"]].map(([k, l]) => `<button data-k="${k}" class="${S.c === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    return `<div class="tabs mb0" id="cc">${[["all", "전체"], ["CN", "중국"], ["IN", "인도"], ["IL", "이스라엘"], ["KR", "국내"]].map(([k, l]) => `<button data-k="${k}" class="${S.c === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   }
   function bindChips(el, again) { $$("#cc button", el).forEach((b) => b.addEventListener("click", () => { S.c = b.dataset.k; UI.setCountry(S.c); sync(); again(); })); }
 
