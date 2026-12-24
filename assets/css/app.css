@@ -210,3 +210,4 @@ details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;pa
 .srcpick .gl{font-size:12px;font-weight:600;color:#475569;min-width:150px}
 .chipbtn.off{color:#9ca3af;border-style:dashed}
 .chipbtn.off.on{background:#6b7280;color:#fff}
+.keytable td.k-notice{min-width:420px;max-width:640px}

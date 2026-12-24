@@ -179,7 +179,8 @@
     str: ["함량", D2("함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
     phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
     ctno: ["임상시험 승인번호", (r) => r.approval_no || D("번호")(r)], licno: ["허가번호", (r) => r.approval_no || D("번호")(r)],
-    appr: ["허가일", (r) => D("일자")(r) || r.official_date], ctday: ["승인일", (r) => D("일자")(r) || r.official_date],
+    appr: ["허가일", (r) => r.official_date || D("일자")(r)], ctday: ["승인일", (r) => r.official_date || D("일자")(r)],
+    valid: ["유효기간", D("유효기간")], withdrawn: ["허가 철회·취소", D("허가 철회·취소")], notice: ["공지 내용", D("본문 일부")],
     type: ["신청 유형", D("신청 유형")], agenda: ["심사 안건", D("심사 안건")],
     rec: ["권고 결과", D("권고 결과")], addreq: ["추가자료 요청사항", D("추가자료 요청사항")],
     field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
@@ -198,15 +199,15 @@
   // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
   const C3 = ["pub", "doc", "pdf"];
   const KEY_VIEW = {
-    in_cdsco_ct: [...C3, "ctno", "name", "code", "co", "ind", "phase", "ctday"],
-    in_cdsco_gct: [...C3, "trial", "name", "code", "co", "ind", "phase", "n", "proto", "appno", "appday"],
+    in_cdsco_ct: [...C3, "ctno", "name", "code", "ing", "form", "str", "co", "ind", "phase", "ctday", "trial", "n", "proto", "appno", "appday", "form6"],
+    in_cdsco_gct: [...C3, "notice"],
     in_cdsco_sec: [...C3, "field", "meet", "name", "co", "ind", "type", "phase", "agenda", "rec", "addreq"],
     in_cdsco_newdrug: [...C3, "name", "ing", "form", "str", "co", "ind", "appr"],
     in_cdsco_addl: [...C3, "name", "ing", "addind", "dose", "change", ["appr", "추가 승인일"]],
     in_cdsco_rdna_ct: [...C3, ["name", "바이오의약품명"], "co", "ind", "phase", "ctno", "ctday"],
     in_cdsco_rdna_mm: [...C3, ["name", "바이오의약품명"], "ing", "form", "str", "ind", "co", ["appr", "제조·수입·판매 허가일"]],
     in_cdsco_vac_ct: [...C3, ["name", "백신명"], "co", "ind", "phase", "ctno", "ctday"],
-    in_cdsco_vac_mfg: [...C3, ["name", "백신명"], "maker", "importer", "licno", "appr"],
+    in_cdsco_vac_mfg: [...C3, ["name", "백신명"], "ing", "form", "str", "maker", "importer", "ind", "licno", "appr", "valid", "withdrawn"],
     in_cdsco_vac_par: [...C3, ["name", "제품명"], "ing", "co", "form", "str", "ind", "dose"],
     in_cdsco_scc_ct: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctno", "ctday"],
     in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
@@ -219,11 +220,18 @@
     : k === "pdf" ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">PDF ↗</a>` : prettyVal(v));
   /* 출처 하나를 고르면: 그 출처의 수집 항목을 열로 펼친 표(가로 스크롤) */
   function keyTable(rows, sid) {
-    if (!rows.length) return `<div class="empty">해당하는 자료가 없습니다.</div>`;
+    const docs = rows.filter((r) => isDocRow({ ...r, source_id: r.source_id || sid }));
+    rows = rows.filter((r) => !docs.includes(r));
+    const note = docs.length ? `<p class="small">PDF 문서 단위 기록 ${docs.length}건은 숨겼습니다(문서에서 뽑은 행만 표시). 문서 목록은 출처 원문에서 확인할 수 있습니다.</p>` : "";
+    if (!rows.length) return `<div class="empty">해당하는 자료가 없습니다.</div>` + note;
     const cols = keyCols(sid);
     return `<div class="keywrap"><table class="keytable"><thead><tr>${cols.map(([l]) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) =>
-      `<tr data-id="${esc(r.id)}">${cols.map(([, get, k]) => `<td class="k-${k}">${keyCell(k, get(r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      `<tr data-id="${esc(r.id)}">${cols.map(([, get, k]) => `<td class="k-${k}">${keyCell(k, get(r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` + note;
   }
+  // 표에서 행 단위로 펼치는 출처: 문서 1건짜리 기록(메뉴 주소가 있는 기록)은 항목 표에서 숨김(빈칸만 보이므로)
+  const ROW_SOURCES = new Set(["in_cdsco_sec", "in_cdsco_newdrug", "in_cdsco_addl", "in_cdsco_rdna_ct", "in_cdsco_rdna_mm", "in_cdsco_vac_ct",
+    "in_cdsco_vac_mfg", "in_cdsco_scc_ct", "in_cdsco_scc_mfg", "in_cdsco_pendency"]);
+  const isDocRow = (r) => ROW_SOURCES.has(r.source_id) && (r.data || {})["메뉴 주소"] != null;
   const HIDE_RAW = new Set(["PDF 분석", "본문 일부", "PDF 표", "원문 줄", "PDF URL", "메뉴 주소"]);   // 주요 항목이 있는 출처에서 접어 두는 근거 칸
   function keyView(r) {
     const spec = KEY_VIEW[r.source_id];
