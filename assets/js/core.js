@@ -169,13 +169,14 @@
 
   /* ---------------- 인도 CDSCO: 출처별로 보고 싶은 항목(BD 정리표 기준) ---------------- */
   const D = (k) => (r) => (r.data || {})[k];
+  const isImport = (r) => /import/i.test(`${D("구분")(r) || ""} ${D("문서명")(r) || ""}`);
   const D2 = (...ks) => (r) => { for (const k of ks) { const v = (r.data || {})[k]; if (v != null && v !== "") return v; } return null; };
   const F = {
     // 공통: 공시일·문서명·PDF (출처 문서)
     pub: ["공시일", (r) => D("공시일")(r) || r.official_date], doc: ["문서명", D("문서명")], pdf: ["PDF", (r) => D("PDF URL")(r) || r.url],
     name: ["의약품명", (r) => r.title], namecode: ["의약품명·개발코드", (r) => [r.title, r.dev_code && !String(r.title || "").includes(r.dev_code) ? r.dev_code : null].filter(Boolean).join(" · ")],
-    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D2("제형", "투여경로")],
-    str: ["함량", D2("함량", "성분·함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
+    ing: ["성분명", (r) => r.ingredient || D2("성분명", "성분·함량")(r)], form: ["제형", D("제형")], route: ["투여경로", D("투여경로")],
+    str: ["함량", D2("함량", "규격")], ind: ["적응증", (r) => r.indication], co: ["신청사", (r) => r.company],
     phase: ["임상 단계", (r) => (r.phase ? PH[r.phase] || r.phase : null)], code: ["개발코드", (r) => r.dev_code],
     ctno: ["임상시험 승인번호", (r) => r.approval_no || D("번호")(r)], licno: ["허가번호", (r) => r.approval_no || D("번호")(r)],
     appr: ["허가일", (r) => D("일자")(r) || r.official_date], ctday: ["승인일", (r) => D("일자")(r) || r.official_date],
@@ -183,9 +184,10 @@
     rec: ["권고 결과", D("권고 결과")], addreq: ["추가자료 요청사항", D("추가자료 요청사항")],
     field: ["위원회 분야", D("위원회 분야")], meet: ["회의일", D("회의일")],
     trial: ["시험 제목", D("시험 제목")], n: ["인도 대상자 수", D("인도 대상자 수")], proto: ["프로토콜 번호", D("프로토콜 번호")],
-    app: ["신청 번호·신청일", (r) => [D("신청 번호")(r), D("신청일")(r)].filter(Boolean).join(" · ")],
-    change: ["허가사항 변경내용(적응증·용법용량 등)", D2("허가사항 변경내용", "심사 안건", "진행 상태·비고")],
-    dose: ["용법·용량", D("용법·용량")], maker: ["제조·수입사", (r) => r.company],
+    appno: ["신청 번호", D("신청 번호")], appday: ["신청일", D("신청일")], form6: ["서식", D("서식")],
+    addind: ["추가 적응증", (r) => r.indication], change: ["기타 변경내용", D2("허가사항 변경내용", "심사 안건", "진행 상태·비고")],
+    dose: ["용법·용량", D("용법·용량")],
+    maker: ["제조사", (r) => (isImport(r) ? null : r.company)], importer: ["수입사", (r) => (isImport(r) ? r.company : null)],
     acc: ["접수번호", (r) => r.accept_no || D("접수번호")(r)], applday: ["신청일", D2("신청일", "일자")],
     pstat: ["진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
     remark: ["비고·진행 상태", (r) => D("진행 상태·비고")(r) || r.status],
@@ -196,15 +198,15 @@
   // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
   const C3 = ["pub", "doc", "pdf"];
   const KEY_VIEW = {
-    in_cdsco_ct: [...C3, "ctno", "namecode", "co", "ind", "phase", "ctday"],
-    in_cdsco_gct: [...C3, "trial", "namecode", "co", "ind", "phase", "n", "proto", "app"],
+    in_cdsco_ct: [...C3, "ctno", "name", "code", "co", "ind", "phase", "ctday"],
+    in_cdsco_gct: [...C3, "trial", "name", "code", "co", "ind", "phase", "n", "proto", "appno", "appday"],
     in_cdsco_sec: [...C3, "field", "meet", "name", "co", "ind", "type", "phase", "agenda", "rec", "addreq"],
     in_cdsco_newdrug: [...C3, "name", "ing", "form", "str", "co", "ind", "appr"],
-    in_cdsco_addl: [...C3, "name", "ing", "change", ["appr", "추가 승인일"]],
-    in_cdsco_rdna_ct: [...C3, ["name", "바이오의약품명"], "co", "ind", "phase", "ctday"],
+    in_cdsco_addl: [...C3, "name", "ing", "addind", "dose", "change", ["appr", "추가 승인일"]],
+    in_cdsco_rdna_ct: [...C3, ["name", "바이오의약품명"], "co", "ind", "phase", "ctno", "ctday"],
     in_cdsco_rdna_mm: [...C3, ["name", "바이오의약품명"], "ing", "form", "str", "ind", "co", ["appr", "제조·수입·판매 허가일"]],
     in_cdsco_vac_ct: [...C3, ["name", "백신명"], "co", "ind", "phase", "ctno", "ctday"],
-    in_cdsco_vac_mfg: [...C3, ["name", "백신명"], "maker", "licno", "appr"],
+    in_cdsco_vac_mfg: [...C3, ["name", "백신명"], "maker", "importer", "licno", "appr"],
     in_cdsco_vac_par: [...C3, ["name", "제품명"], "ing", "co", "form", "str", "ind", "dose"],
     in_cdsco_scc_ct: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "phase", "ctno", "ctday"],
     in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
