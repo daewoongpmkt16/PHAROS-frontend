@@ -24,7 +24,9 @@
   const dur = (a, b) => { if (!a || !b) return ""; const s = Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000)); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`; };
   const sync = () => { const p = new URLSearchParams(); if (S.view !== "day") p.set("view", S.view); if (S.day !== today()) p.set("day", S.day); if (S.c !== "all") p.set("c", S.c);
     history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : "")); };
-  const srcs = () => UI.SOURCES.filter((s) => S.c === "all" || s.country === S.c).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  // 자동 수집 불가 출처(enabled = false)는 나라 안에서 맨 아래로
+  const srcs = () => UI.SOURCES.filter((s) => S.c === "all" || s.country === S.c).slice()
+    .sort((a, b) => (a.enabled === false) - (b.enabled === false) || (a.sort_order || 0) - (b.sort_order || 0));
   const isOk = (st) => st === "success" || st === "partial";
 
   /* ---------------- 틀 ---------------- */
@@ -94,7 +96,10 @@
       </div>
       <div class="card p0">
         <div class="listhead"><h2>${esc(label(S.day))} 출처별 실행</h2><span class="small">줄을 누르면 회차별 결과와 실패 내용을 봅니다</span>${countryChips()}</div>
-        <div id="rows">${srcs().map((s) => srcRow(s, by[s.id] || [])).join("") || '<div class="empty">출처가 없습니다.</div>'}</div>
+        <div id="rows">${(() => { const all = srcs(); const on = all.filter((s) => s.enabled !== false), off = all.filter((s) => s.enabled === false);
+          return (on.map((s) => srcRow(s, by[s.id] || [])).join("")
+            + (off.length ? `<div class="offhead">자동 수집 불가 ${off.length}곳 <span class="small">— 사유와 대체 출처</span></div>` + off.map((s) => srcRow(s, [])).join("") : ""))
+            || '<div class="empty">출처가 없습니다.</div>'; })()}</div>
       </div>`;
     $$(".day", v).forEach((b) => b.addEventListener("click", () => { S.day = b.dataset.d; S.open.clear(); sync(); drawView(); }));
     $("#prev", v).addEventListener("click", () => { S.day = addDays(S.day, -7); sync(); drawView(); });
@@ -134,7 +139,8 @@
     let ico = "none", mark = "–", sum = "기록 없음";
     if (lastR) {
       if (lastR.status === "failed") { ico = "bad"; mark = "!"; sum = "마지막 실행 실패 — 확인 필요"; }
-      else if (lastR.status === "blocked") { ico = "block"; mark = "⦸"; sum = "접속 차단(우회하지 않음)"; }
+      else if (lastR.status === "running") need = `<div class="needfix block"><b>실행 중</b><div>${esc(fmtTs(lastR.started_at))}에 시작한 실행이 아직 끝나지 않았습니다. 3시간 넘게 이대로면 작업이 중간에 끊긴 것이므로 다음 실행 때 실패로 정리됩니다.${failed.length ? ` 앞선 실패 ${failed.length}회가 있습니다.` : ""}</div></div>`;
+    else if (lastR.status === "blocked") { ico = "block"; mark = "⦸"; sum = "접속 차단(우회하지 않음)"; }
       else if (lastR.status === "running") { ico = "none"; mark = "…"; sum = "실행 중"; }
       else if (failed) { ico = "warn"; mark = "✓"; sum = `실패 ${failed}회 후 다시 정상`; }
       else if (lastR.status === "partial") { ico = "warn"; mark = "✓"; sum = "일부 수집"; }
@@ -165,6 +171,7 @@
         <td class="small maxw2">${esc(r.message || "")}</td><td>${r.run_url ? `<a href="${esc(r.run_url)}" target="_blank" rel="noopener noreferrer">실행 기록 ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>`;
     let need;
     if (lastR.status === "failed") need = `<div class="needfix bad"><b>지금 확인이 필요한 실패</b><div>${esc(fmtTs(lastR.started_at))} · ${esc(lastR.message || "사유 없음")}</div></div>`;
+    else if (lastR.status === "running") need = `<div class="needfix block"><b>실행 중</b><div>${esc(fmtTs(lastR.started_at))}에 시작한 실행이 아직 끝나지 않았습니다. 3시간 넘게 이대로면 작업이 중간에 끊긴 것이므로 다음 실행 때 실패로 정리됩니다.${failed.length ? ` 앞선 실패 ${failed.length}회가 있습니다.` : ""}</div></div>`;
     else if (lastR.status === "blocked") need = `<div class="needfix block"><b>접속 차단</b><div>${esc(lastR.message || "")} — 사이트의 보안 확인 화면은 우회하지 않습니다.</div></div>`;
     else need = `<div class="needfix ok"><b>지금 확인이 필요한 실패</b><div>없습니다. ${failed.length ? `앞선 실패 ${failed.length}회는 이후 실행에서 다시 정상이 됐습니다.` : "이날 모든 실행이 정상입니다."}</div></div>`;
     return tbl + need;

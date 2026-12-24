@@ -194,3 +194,4 @@ details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;pa
 .keytable td.k-pub,.keytable td.k-pdf,.keytable td.k-phase,.keytable td.k-ctday,.keytable td.k-appr,.keytable td.k-meet{white-space:nowrap}
 .keytable td.k-doc,.keytable td.k-trial,.keytable td.k-rec,.keytable td.k-agenda{min-width:220px}
 .keytable td.k-co,.keytable td.k-ind,.keytable td.k-name,.keytable td.k-namecode,.keytable td.k-maker{min-width:150px}
+.offhead{padding:12px 20px 8px;margin-top:6px;border-top:2px solid #e5e7eb;font-weight:600;color:#6b7280;background:#fafafa}
