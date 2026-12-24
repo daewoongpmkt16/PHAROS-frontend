@@ -20,7 +20,7 @@
       <p class="sub">NMPA·CDE·임상시험 등록 플랫폼 공식 자료. 행을 누르면 상세정보와 공식 원문 링크를 볼 수 있습니다.</p>
       <div class="card">
       <div class="tabs">${TABS.map((t) => `<button data-k="${t.k}" class="${t.k === tab.k ? "on" : ""}">${esc(t.l)}</button>`).join("")}</div>
-      ${tab.src.some((x) => keyCols(x).length) ? `<div class="srcchips"><span class="small">출처를 고르면 그 출처의 수집 항목이 열로 펼쳐집니다:</span>${tab.src.filter((x) => keyCols(x).length).map((x) =>
+      ${(tab.src || []).some((x) => keyCols(x).length) ? `<div class="srcchips"><span class="small">출처를 고르면 그 출처의 수집 항목이 열로 펼쳐집니다:</span>${(tab.src || []).filter((x) => keyCols(x).length).map((x) =>
         `<button class="chipbtn ${S.source === x ? "on" : ""}" data-s="${esc(x)}">${esc(srcName(x))}</button>`).join("")}</div>` : ""}
       <div class="bar">
         <input type="search" id="q" placeholder="제품명·성분·개발코드·회사·적응증·접수번호" value="${esc(S.q)}">
