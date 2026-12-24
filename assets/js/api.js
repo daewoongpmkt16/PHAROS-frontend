@@ -53,6 +53,7 @@
         let qb = sb.from("v_changes").select("*", { count: "exact" });
         if (f.type) qb = qb.eq("change_type", f.type);
         if (f.source) qb = qb.eq("source_id", f.source);
+        if (f.sources && f.sources.length) qb = qb.in("source_id", f.sources);
         if (f.on) qb = qb.eq("detected_date", f.on);
         if (f.from) qb = qb.gte("detected_date", f.from);
         if (f.to) qb = qb.lte("detected_date", f.to);
@@ -60,9 +61,20 @@
         if (f.lateOnly) qb = qb.eq("stage", "late");
         return ok(await range(qb.order("detected_at", { ascending: false }), f));
       },
-      async dayCounts(day, source) { return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null })); },
+      async dayCounts(day, source, sources) {
+        if (!source && sources && sources.length) {           // 나라별: 99번 SQL 함수(없으면 출처마다 세어 합침)
+          try { return ok(await sb.rpc("dash_day_counts_src", { p_day: day, p_sources: sources })); }
+          catch (e) { const parts = await Promise.all(sources.map((x) => sb.rpc("dash_day_counts", { p_day: day, p_source: x }).then(ok)));
+            const m = {}; parts.flat().forEach((r) => { const k = r.event_type + "|" + r.stage; m[k] = m[k] || { ...r, official: 0, fresh: 0 };
+              m[k].official += Number(r.official); m[k].fresh += Number(r.fresh); }); return Object.values(m); }
+        }
+        return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null }));
+      },
       async recordById(id) { const { data, error } = await sb.from("v_records").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
-      async phaseCounts(from) { return ok(await sb.rpc("dash_phase", { p_from: from || null })); },
+      async phaseCounts(from, sources) {
+        try { return ok(await sb.rpc("dash_phase_src", { p_from: from || null, p_sources: sources && sources.length ? sources : null })); }
+        catch (e) { if (sources && sources.length) throw new Error("나라별 단계 집계 함수가 없습니다 — Supabase 에서 99_country_dashboard.sql 을 실행해 주세요."); return ok(await sb.rpc("dash_phase", { p_from: from || null })); }
+      },
       async runs(limit = 80) { return ok(await sb.from("collection_runs").select("*").order("started_at", { ascending: false }).limit(limit)); },
       /* 수집·검증 현황(일자별) — 날짜는 한국 시간 */
       async runDays(from, to) { return ok(await sb.rpc("dash_run_days", { p_from: from, p_to: to })); },
@@ -161,14 +173,15 @@
       },
       async changes(f = {}) {
         let a = D.changes.filter((c) => (!f.type || c.change_type === f.type) && (!f.source || c.source_id === f.source) &&
+          (!f.sources || !f.sources.length || f.sources.includes(c.source_id)) &&
           (!f.on || c.detected_date === f.on) && (!f.from || c.detected_date >= f.from) && (!f.to || c.detected_date <= f.to) &&
           (!f.recordId || c.record_id === f.recordId) && (!f.lateOnly || c.stage === "late"));
         a = sortBy(a, "detected_at", false);
         return { rows: page(a, f), count: a.length };
       },
-      async dayCounts(day, source) {
+      async dayCounts(day, source, sources) {
         const m = {};
-        D.records.filter((r) => !source || r.source_id === source).forEach((r) => {
+        D.records.filter((r) => (!source || r.source_id === source) && (!sources || !sources.length || sources.includes(r.source_id))).forEach((r) => {
           const off = r.official_date === day, fr = r.first_seen_date === day && r.official_date !== day;
           if (!off && !fr) return;
           const k = r.event_type + "|" + r.stage; m[k] = m[k] || { event_type: r.event_type, stage: r.stage, official: 0, fresh: 0 };
@@ -176,9 +189,9 @@
         });
         return Object.values(m);
       },
-      async phaseCounts(from) {
+      async phaseCounts(from, sources) {
         const m = {};
-        D.records.filter((r) => r.event_type === "TRIAL" && (!from || (r.official_date && r.official_date >= from))).forEach((r) => {
+        D.records.filter((r) => (r.event_type === "TRIAL" || r.phase) && (!sources || !sources.length || sources.includes(r.source_id)) && (!from || (r.official_date && r.official_date >= from))).forEach((r) => {
           const p = r.phase || "미확인"; m[p] = m[p] || { phase: p, cnt: 0, set: new Set() }; m[p].cnt++; m[p].set.add(r.ingredient);
         });
         return Object.values(m).map((x) => ({ phase: x.phase, cnt: x.cnt, ingredients: x.set.size }));

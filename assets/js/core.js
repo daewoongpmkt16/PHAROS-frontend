@@ -31,6 +31,53 @@
                                "in_cdsco_rdna_ct", "in_cdsco_rdna_mm", "in_cdsco_vac_ct", "in_cdsco_vac_mfg", "in_cdsco_vac_par",
                                "in_cdsco_scc_ct", "in_cdsco_scc_mfg", "in_cdsco_pendency", "in_ctgov"] } ];
 
+  /* ---------------- 나라·출처 구분(메뉴 공통) ---------------- */
+  const COUNTRIES = [{ k: "all", l: "전체" }, { k: "CN", l: "중국" }, { k: "IN", l: "인도" }, { k: "IL", l: "이스라엘" }];
+  // 나라 안에서 출처를 묶는 방식(화면 표시 순서). 여기 없는 새 출처는 '기타'로 붙음
+  const SRC_GROUPS = {
+    CN: [["임상시험", ["cn_ctgov"]], ["상장사 공시(대체 후보)", ["cn_disc_a", "cn_disc_hk"]],
+         ["공식 출처 — 자동 수집 불가(과거 자료만)", ["cn_nmpa_notice", "cn_nmpa_db_dom", "cn_nmpa_db_imp", "cn_cde_ind", "cn_cde_accept",
+           "cn_cde_btd", "cn_cde_priority", "cn_cde_listed", "cn_cde_review", "cn_cde_catalog", "cn_ctr"]]],
+    IN: [["CDSCO 임상 승인", ["in_cdsco_ct", "in_cdsco_gct", "in_cdsco_rdna_ct", "in_cdsco_vac_ct", "in_cdsco_scc_ct"]],
+         ["CDSCO 허가", ["in_cdsco_newdrug", "in_cdsco_addl", "in_cdsco_rdna_mm", "in_cdsco_vac_mfg", "in_cdsco_vac_par", "in_cdsco_scc_mfg"]],
+         ["CDSCO 심사", ["in_cdsco_sec", "in_cdsco_pendency"]], ["임상시험 등록", ["in_ctgov"]]],
+    IL: [["보건부(MOH)", ["il_moh_new", "il_moh_molecules"]], ["의약품 DB(IDR)", ["il_idr_list", "il_idr_detail", "il_idr_ingredient", "il_idr_leaflet"]],
+         ["임상시험", ["il_mytrial", "il_ctgov"]]],
+  };
+  const cName = (c) => (COUNTRIES.find((x) => x.k === c) || COUNTRIES[0]).l;
+  /* 고른 나라는 메뉴를 옮겨도 유지(주소 ?c= 가 있으면 그것이 먼저) */
+  function getCountry() {
+    const q = new URLSearchParams(location.search).get("c");
+    if (q && COUNTRIES.some((x) => x.k === q)) return q;
+    try { const v = localStorage.getItem("pharos.country"); if (v && COUNTRIES.some((x) => x.k === v)) return v; } catch (e) { /* 저장소 없음 */ }
+    return "all";
+  }
+  function setCountry(c) { try { localStorage.setItem("pharos.country", c); } catch (e) { /* 저장소 없음 */ } }
+  /* 나라의 출처 묶음: [[묶음 이름, [출처 id…]]…] (DB 에 없는 id 는 빼고, 묶음에 없는 출처는 '기타') */
+  function srcGroups(c) {
+    const have = SOURCES.filter((x) => x.country === c).map((x) => x.id);
+    const known = new Set(); const out = [];
+    (SRC_GROUPS[c] || []).forEach(([g, ids]) => { const v = ids.filter((i) => have.length ? have.includes(i) : true); v.forEach((i) => known.add(i)); if (v.length) out.push([g, v]); });
+    const rest = have.filter((i) => !known.has(i)); if (rest.length) out.push(["기타", rest]);
+    return out;
+  }
+  const countrySrc = (c) => (c === "all" ? null : srcGroups(c).flatMap(([, ids]) => ids));
+  /* 나라 고르기(큰 버튼 줄). onPick(c) 는 바뀐 나라로 다시 그리기 */
+  function countryBar(cur, onPick, host) {
+    const html = `<div class="cseg" role="tablist">${COUNTRIES.map((x) => `<button role="tab" data-c="${x.k}" class="${x.k === cur ? "on" : ""}">${esc(x.l)}${x.k === "all" ? "" : `<span class="cn">${countrySrc(x.k).length}개 출처</span>`}</button>`).join("")}</div>`;
+    if (host) { host.innerHTML = html; $$(".cseg button", host).forEach((b) => b.addEventListener("click", () => { setCountry(b.dataset.c); onPick(b.dataset.c); })); }
+    return html;
+  }
+  function bindCountryBar(root, onPick) { $$(".cseg button", root).forEach((b) => b.addEventListener("click", () => { setCountry(b.dataset.c); onPick(b.dataset.c); })); }
+  /* 나라 안 출처 고르기(묶음별 칩). 수집 불가 출처는 회색 */
+  function sourcePicker(c, cur) {
+    if (c === "all") return `<div class="srcpick hint small">나라를 고르면 출처별로 나눠 볼 수 있습니다.</div>`;
+    return `<div class="srcpick"><div class="grp"><button class="chipbtn ${!cur ? "on" : ""}" data-s="">${esc(cName(c))} 전체</button></div>${srcGroups(c).map(([g, ids]) => `<div class="grp"><span class="gl">${esc(g)}</span>${ids.map((i) => {
+      const s = SOURCES.find((x) => x.id === i) || {};
+      return `<button class="chipbtn ${cur === i ? "on" : ""} ${s.enabled === false ? "off" : ""}" data-s="${esc(i)}" title="${esc(s.enabled === false ? "자동 수집 불가 — " + (s.unavailable_reason || "") : s.name_ko || i)}">${esc(s.name_ko || i)}</button>`; }).join("")}</div>`).join("")}</div>`;
+  }
+  function bindSourcePicker(root, onPick) { $$(".srcpick .chipbtn", root).forEach((b) => b.addEventListener("click", () => onPick(b.dataset.s))); }
+
   const MENU = [
     { k: "today", href: "index.html", l: "1. 오늘의 신규·변경 정보" },
     { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·인도·이스라엘)" },
@@ -337,6 +384,7 @@
     try { await render(main, { role, user }); } catch (e) { fail(main, e); }
   }
 
-  window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, LATE_TIP, changeSummary, fieldKo, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
+  window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, LATE_TIP,
+    COUNTRIES, cName, getCountry, setCountry, srcGroups, countrySrc, countryBar, bindCountryBar, sourcePicker, bindSourcePicker, changeSummary, fieldKo, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
     srcName, srcOrg, fmtVal, recordTable, keyTable, keyCols, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
 })();

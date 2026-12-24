@@ -15,7 +15,7 @@
   const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집" };
   const EVT = { schedule: "자동", workflow_dispatch: "화면·버튼", push: "코드 반영" };
 
-  const S = { view: qs().get("view") || "day", day: qs().get("day") || today(), c: qs().get("c") || "all", open: new Set() };
+  const S = { view: qs().get("view") || "day", day: qs().get("day") || today(), c: qs().get("c") || UI.getCountry(), open: new Set() };
   let role = "viewer", progTimer = null, lastActive = 0;
 
   const kstWd = (d) => WD[new Date(Date.parse(d + "T12:00:00+09:00")).getUTCDay()];
@@ -56,7 +56,7 @@
   function countryChips() {
     return `<div class="tabs mb0" id="cc">${[["all", "전체"], ["CN", "중국"], ["IN", "인도"], ["IL", "이스라엘"]].map(([k, l]) => `<button data-k="${k}" class="${S.c === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   }
-  function bindChips(el, again) { $$("#cc button", el).forEach((b) => b.addEventListener("click", () => { S.c = b.dataset.k; sync(); again(); })); }
+  function bindChips(el, again) { $$("#cc button", el).forEach((b) => b.addEventListener("click", () => { S.c = b.dataset.k; UI.setCountry(S.c); sync(); again(); })); }
 
   /* ---------------- 일자별 ---------------- */
   async function drawView() { const v = $("#view"); v.innerHTML = `<div class="loading">불러오는 중…</div>`; try { S.view === "day" ? await drawDay(v) : await drawRange(v, +S.view); } catch (e) { v.innerHTML = ""; fail(v, e); } }
