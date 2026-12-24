@@ -214,3 +214,6 @@ details.more>summary{cursor:pointer;color:var(--muted,#6b7280);font-size:13px;pa
 
 /* 긴 글(효능·효과 등)은 4줄까지만 — 행을 누르면 상세에서 전체 */
 .keytable .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;min-width:260px}
+/* 외부 자료 올리기 */
+ol.steps{margin:4px 0 10px;padding-left:20px;line-height:1.6}
+ul.plain{list-style:none;padding:0;margin:6px 0}ul.plain li{padding:2px 0}

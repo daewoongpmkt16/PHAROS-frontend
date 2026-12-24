@@ -13,7 +13,7 @@
              ["catalog", "CDE 목록집"], ["ctr", "임상시험 등록 플랫폼"], ["cn_ctgov", "임상 (ClinicalTrials.gov 중국)"], ["cn_disc", "상장사 공시 (임상 승인·허가)"]]],
     ["국내", [["kr_mfds", "식약처 허가정보·임상 승인 (공공데이터포털 API)"]]],
   ];
-  const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집", "collect-kr.yml": "국내 수집" };
+  const WF = { "collect-il.yml": "이스라엘 수집", "collect-in.yml": "인도 수집", "collect-daily.yml": "중국 수집", "collect-manual.yml": "출처별 수집", "collect-kr.yml": "국내 수집", "import-files.yml": "올린 파일 처리" };
   const EVT = { schedule: "자동", workflow_dispatch: "화면·버튼", push: "코드 반영" };
 
   const S = { view: qs().get("view") || "day", day: qs().get("day") || today(), c: qs().get("c") || UI.getCountry(), open: new Set() };
@@ -44,11 +44,13 @@
         <div class="it small grow">수집 범위: 출처마다 <b>마지막 수집일(포함)~지금</b>. 이미 있는 자료는 다시 저장하지 않고, 내용이 바뀐 자료만 업데이트합니다.</div>
       </div>
       ${role === "admin" ? `<div class="card" id="runPanel"></div>` : ""}
+      ${role === "admin" && API.uploadImport ? `<div class="card" id="impPanel"></div>` : ""}
       <div class="card" id="prog"><div class="loading">진행 상황 확인 중…</div></div>
       <div id="view"></div>
       <details class="card more"><summary>출처 상세 정보 · 항목 채움률</summary><div id="srcInfo"><div class="loading">불러오는 중…</div></div></details>`;
     $$("#seg button", main).forEach((b) => b.addEventListener("click", () => { S.view = b.dataset.k; $$("#seg button").forEach((x) => x.classList.toggle("on", x === b)); sync(); drawView(); }));
     if (role === "admin") drawRunPanel();
+    if (role === "admin" && API.uploadImport) drawImportPanel();
     drawProgress();
     drawView();
     $(".more", main).addEventListener("toggle", (e) => { if (e.target.open && !e.target.dataset.done) { e.target.dataset.done = 1; drawSrcInfo(); } }, { once: false });
@@ -237,6 +239,51 @@
         msg.innerHTML = `<div class="needfix bad">${esc(e.missing ? "화면에서 수집 실행 기능이 아직 설정되지 않았습니다(관리자: 백엔드 README 9장)." : e.message)}</div>`;
       } finally { setTimeout(() => { btn.disabled = false; btn.textContent = "지금 수집 실행"; }, 3000); }
     });
+  }
+
+  /* ---------------- 외부 자료 올리기(관리자) — Cortellis 약 목록 엑셀 ---------------- */
+  function drawImportPanel() {
+    const p = $("#impPanel");
+    p.innerHTML = `<div class="listhead nb"><h2>외부 자료 올리기</h2><span class="small">Cortellis에서 내려받은 약 목록 엑셀 (관리자)</span></div>
+      <ol class="small steps">
+        <li>Cortellis <b>Advanced Search → Drugs → Current Development Status</b>에서 <b>Country 1개 · Status 1개</b>와 Date(시작일)를 걸고 검색 → <b>Export</b></li>
+        <li>받은 파일(drugResults.xls)을 아래에서 골라 올림 — 여러 개를 한 번에 올려도 됨</li>
+        <li>올리면 자동으로 읽어 저장(1~2분). 국가·단계는 파일 첫 시트의 검색조건에서 읽음 → <b>임상·허가정보 → 나라 → Cortellis</b>에서 확인</li>
+      </ol>
+      <div class="runform">
+        <div class="grow"><label for="impf">파일 (.xls · .xlsx)</label><input type="file" id="impf" class="full" multiple accept=".xls,.xlsx"></div>
+        <button class="btn go" id="impgo">올리고 저장</button>
+      </div>
+      <p class="small mb0">국가나 단계를 여러 개 건 파일은 약마다 그 나라 단계를 알 수 없어 저장하지 않습니다(결과에 이유 표시). 엑셀의 'Highest Status'는 전 세계 최고 단계라 별도 칸으로 둡니다. 내려받은 자료의 사내 저장은 구독 계약 범위 안에서만 사용하세요.</p>
+      <div id="impmsg"></div><div id="implist" class="mt8"></div>`;
+    $("#impgo").addEventListener("click", async () => {
+      const files = [...$("#impf").files], btn = $("#impgo"), msg = $("#impmsg");
+      if (!files.length) { msg.innerHTML = `<div class="needfix bad">올릴 파일을 고르세요.</div>`; return; }
+      const bad = files.filter((f) => !/\.xlsx?$/i.test(f.name) || f.size > 50 * 1024 * 1024);
+      if (bad.length) { msg.innerHTML = `<div class="needfix bad">엑셀(.xls·.xlsx, 50MB 이하)만 올릴 수 있습니다: ${esc(bad.map((f) => f.name).join(", "))}</div>`; return; }
+      btn.disabled = true; btn.textContent = "올리는 중…";
+      try {
+        for (const [i, f] of files.entries()) { msg.innerHTML = `<div class="small">${i + 1}/${files.length} 올리는 중: ${esc(f.name)}</div>`; await API.uploadImport(f); }
+        const r = await API.collect("run", { target: "ext_import" });
+        msg.innerHTML = `<div class="needfix ok">${files.length}개 올림 · ${esc(r.message || "처리 요청 완료")} — 1~2분 뒤 아래 '처리 결과'와 ‘지금 진행 상황’에서 확인하세요.</div>`;
+        $("#impf").value = "";
+        setTimeout(drawProgress, 4000); setTimeout(drawImportList, 90000);
+      } catch (e) {
+        msg.innerHTML = `<div class="needfix bad">${esc(/bucket|not found|policy|row-level/i.test(e.message) ? "파일 보관함이 아직 준비되지 않았거나 권한이 없습니다(관리자: 104번 SQL 실행). " + e.message : e.message)}</div>`;
+      } finally { btn.disabled = false; btn.textContent = "올리고 저장"; }
+    });
+    drawImportList();
+  }
+  async function drawImportList() {
+    const el = $("#implist"); if (!el) return;
+    try {
+      const [wait, done, failed] = await Promise.all(["inbox", "done", "failed"].map((f) => API.listImports(f).catch(() => [])));
+      const nm = (x) => x.name.replace(/^\d{8}-?\d{4,6}_(?:[a-z0-9]{4}_)?/, "").replace(/^\d{14}_[a-z0-9]{4}_/, "");
+      const li = (arr, cls, l) => arr.slice(0, 8).map((x) => `<li><span class="tag t-${cls}">${l}</span> ${esc(nm(x))} <span class="muted">${esc(fmtTs(x.created_at).slice(5, 16))}</span></li>`).join("");
+      el.innerHTML = wait.length + done.length + failed.length ? `<details ${wait.length || failed.length ? "open" : ""}><summary class="small">처리 결과 (최근)</summary><ul class="small plain">
+        ${li(wait, "wait", "처리 대기")}${li(failed, "bad", "저장 안 함")}${li(done, "ok", "저장됨")}</ul>
+        ${failed.length ? `<p class="small">‘저장 안 함’의 이유(국가·단계가 여러 개, Cortellis 파일 아님 등)는 진행 상황의 ‘실행 기록 ↗’ 요약에 있습니다.</p>` : ""}</details>` : "";
+    } catch (e) { el.innerHTML = ""; }
   }
 
   /* ---------------- 지금 진행 상황 ---------------- */

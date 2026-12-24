@@ -35,15 +35,15 @@
   const COUNTRIES = [{ k: "all", l: "전체" }, { k: "CN", l: "중국" }, { k: "IN", l: "인도" }, { k: "IL", l: "이스라엘" }, { k: "KR", l: "국내" }];
   // 나라 안에서 출처를 묶는 방식(화면 표시 순서). 여기 없는 새 출처는 '기타'로 붙음
   const SRC_GROUPS = {
-    CN: [["임상시험", ["cn_ctgov"]], ["상장사 공시(대체 후보)", ["cn_disc_a", "cn_disc_hk"]],
+    CN: [["임상시험", ["cn_ctgov"]], ["상장사 공시(대체 후보)", ["cn_disc_a", "cn_disc_hk"]], ["Cortellis(구독 DB · 직접 올림)", ["cortellis_cn"]],
          ["공식 출처 — 자동 수집 불가(과거 자료만)", ["cn_nmpa_notice", "cn_nmpa_db_dom", "cn_nmpa_db_imp", "cn_cde_ind", "cn_cde_accept",
            "cn_cde_btd", "cn_cde_priority", "cn_cde_listed", "cn_cde_review", "cn_cde_catalog", "cn_ctr"]]],
     IN: [["CDSCO 임상 승인", ["in_cdsco_ct", "in_cdsco_gct", "in_cdsco_rdna_ct", "in_cdsco_vac_ct", "in_cdsco_scc_ct"]],
          ["CDSCO 허가", ["in_cdsco_newdrug", "in_cdsco_addl", "in_cdsco_rdna_mm", "in_cdsco_vac_mfg", "in_cdsco_vac_par", "in_cdsco_scc_mfg"]],
-         ["CDSCO 심사", ["in_cdsco_sec", "in_cdsco_pendency"]], ["임상시험 등록", ["in_ctgov"]]],
+         ["CDSCO 심사", ["in_cdsco_sec", "in_cdsco_pendency"]], ["임상시험 등록", ["in_ctgov"]], ["Cortellis(구독 DB · 직접 올림)", ["cortellis_in"]]],
     IL: [["보건부(MOH)", ["il_moh_new", "il_moh_molecules"]], ["의약품 DB(IDR)", ["il_idr_list", "il_idr_detail", "il_idr_ingredient", "il_idr_leaflet"]],
-         ["임상시험", ["il_mytrial", "il_ctgov"]]],
-    KR: [["식약처(공공데이터포털)", ["kr_mfds_permit", "kr_mfds_ct"]]],
+         ["임상시험", ["il_mytrial", "il_ctgov"]], ["Cortellis(구독 DB · 직접 올림)", ["cortellis_il"]]],
+    KR: [["식약처(공공데이터포털)", ["kr_mfds_permit", "kr_mfds_ct"]], ["Cortellis(구독 DB · 직접 올림)", ["cortellis_kr"]]],
   };
   const cName = (c) => (COUNTRIES.find((x) => x.k === c) || COUNTRIES[0]).l;
   /* 고른 나라는 메뉴를 옮겨도 유지(주소 ?c= 가 있으면 그것이 먼저) */
@@ -205,9 +205,16 @@
     disc: ["공시일", (r) => r.official_date], dtitle: ["공시 제목", D("공시 제목")],
     permitno: ["품목기준코드", (r) => r.approval_no], pstat2: ["허가 상태", (r) => r.status], ind2: ["효능·효과", D("효능·효과")],
     kring: ["성분명", (r) => r.ingredient], site: ["시험기관", D("시험기관")], area: ["치료 분야", D("치료 분야")],
+    /* Cortellis: 국가 단계는 올린 파일의 검색조건, '전 세계 최고 단계'는 엑셀 값 */
+    cxname: ["약 이름", (r) => r.title], cxcode: ["개발코드", (r) => r.dev_code], cxorig: ["원개발사", D("원개발사")],
+    cxco: ["현재 개발사", D("현재 개발사")], cxind: ["적응증(진행 중)", D("적응증(진행 중)")], cxmoa: ["작용기전", D("작용기전")],
+    cxph: ["국가 단계", (r) => { const d = r.data || {}; const k = Object.keys(d).find((x) => / 단계\(검색조건\)$/.test(x)); return k ? d[k] : null; }],
+    cxtop: ["전 세계 최고 단계", D("전 세계 최고 단계")], cxdes: ["규제 지정", D("규제 지정")], cxdeal: ["딜", D("딜 여부")],
+    cxchg: ["변경일", (r) => r.official_date || D("변경일")(r)],
   };
   // 출처별 수집 항목(BD 정리표 '인도 사이트별 수집 대상 및 세부 수집항목' 순서). 공시일·문서명·PDF 는 모든 CDSCO 출처 공통
   const C3 = ["pub", "doc", "pdf"];
+  const CX = ["cxname", "cxcode", "cxorig", "cxco", "cxind", "cxmoa", "cxph", "cxtop", "cxdes", "cxdeal", "cxchg"];
   const KEY_VIEW = {
     in_cdsco_ct: [...C3, "ctno", "name", "code", "ing", "form", "str", "co", "ind", "phase", "ctday", "trial", "n", "proto", "appno", "appday", "form6"],
     in_cdsco_gct: [...C3, "notice"],
@@ -223,6 +230,7 @@
     in_cdsco_scc_mfg: [...C3, ["name", "세포·유전자치료제명"], "co", "ind", "licno", "appr"],
     in_cdsco_pendency: [...C3, "acc", "name", "co", "type", "applday", "pstat"],
     kr_mfds_permit: [["permitno", "품목기준코드"], ["name", "제품명"], "ing", ["str", "함량"], ["form", "제형(추정)"], "route", ["co", "업체명"], "appr", "pstat2", "ind2"],
+    cortellis_cn: CX, cortellis_in: CX, cortellis_il: CX, cortellis_kr: CX,
     kr_mfds_ct: ["ctday", ["name", "제품명·개발코드"], "kring", "co", "trial", "ind", "area", "phase", "site"],
     cn_disc_a: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],
     cn_disc_hk: ["name", "code", ["co", "회사"], "ev", "reg", "ind", "phase", "form", ["spec", "규격"], "acc", "cert", "concl", "disc", "dtitle", "pdf"],

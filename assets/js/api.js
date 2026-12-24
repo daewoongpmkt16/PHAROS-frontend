@@ -95,6 +95,19 @@
         }
         return data;
       },
+      /* 외부 자료(Cortellis 엑셀) 올리기: 비공개 보관함 imports/inbox → import-files 작업이 읽어 저장(관리자만) */
+      async uploadImport(file) {
+        const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "");
+        const safe = file.name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/_+/g, "_").slice(-80) || "file.xls";
+        const path = `inbox/${t}_${Math.random().toString(36).slice(2, 6)}_${safe}`;
+        ok(await sb.storage.from("imports").upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" }));
+        return path;
+      },
+      async listImports(folder) {
+        const { data, error } = await sb.storage.from("imports").list(folder, { limit: 30, sortBy: { column: "created_at", order: "desc" } });
+        if (error) throw error;
+        return (data || []).filter((x) => x.id);
+      },
       async fillRates() { return ok(await sb.from("v_fill_rates").select("*")); },
       async watchlist() { return ok(await sb.from("watchlist").select("*").order("created_at", { ascending: false })); },
       async addWatch(keyword, note) { ok(await sb.from("watchlist").insert({ keyword, note })); },
