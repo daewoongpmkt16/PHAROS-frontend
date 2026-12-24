@@ -253,6 +253,7 @@
       <div class="runform">
         <div class="grow"><label for="impf">파일 (.xls · .xlsx)</label><input type="file" id="impf" class="full" multiple accept=".xls,.xlsx"></div>
         <button class="btn go" id="impgo">올리고 저장</button>
+        <button class="btn" id="imprun" title="올려 둔 파일 중 아직 처리되지 않은 것(처리 대기)을 다시 처리">대기 파일 처리</button>
       </div>
       <p class="small mb0">국가나 단계를 여러 개 건 파일은 약마다 그 나라 단계를 알 수 없어 저장하지 않습니다(결과에 이유 표시). 엑셀의 'Highest Status'는 전 세계 최고 단계라 별도 칸으로 둡니다. 내려받은 자료의 사내 저장은 구독 계약 범위 안에서만 사용하세요.</p>
       <div id="impmsg"></div><div id="implist" class="mt8"></div>`;
@@ -264,15 +265,27 @@
       btn.disabled = true; btn.textContent = "올리는 중…";
       try {
         for (const [i, f] of files.entries()) { msg.innerHTML = `<div class="small">${i + 1}/${files.length} 올리는 중: ${esc(f.name)}</div>`; await API.uploadImport(f); }
-        const r = await API.collect("run", { target: "ext_import" });
-        msg.innerHTML = `<div class="needfix ok">${files.length}개 올림 · ${esc(r.message || "처리 요청 완료")} — 1~2분 뒤 아래 '처리 결과'와 ‘지금 진행 상황’에서 확인하세요.</div>`;
         $("#impf").value = "";
+        msg.innerHTML = `<div class="needfix ok">${files.length}개 올림 · ${esc(await askProcess())} — 1~2분 뒤 아래 '처리 결과'에서 확인하세요.</div>`;
         setTimeout(drawProgress, 4000); setTimeout(drawImportList, 90000);
       } catch (e) {
         msg.innerHTML = `<div class="needfix bad">${esc(/bucket|not found|policy|row-level/i.test(e.message) ? "파일 보관함이 아직 준비되지 않았거나 권한이 없습니다(관리자: 104번 SQL 실행). " + e.message : e.message)}</div>`;
       } finally { btn.disabled = false; btn.textContent = "올리고 저장"; }
     });
+    $("#imprun").addEventListener("click", async () => {
+      $("#impmsg").innerHTML = `<div class="needfix ok">${esc(await askProcess())}</div>`;
+      setTimeout(drawProgress, 4000); setTimeout(drawImportList, 90000);
+    });
     drawImportList();
+  }
+  /* 처리 요청: 방금 요청이 있었으면(30초 안) 그 작업이 새로 올린 파일까지 함께 처리하므로 오류로 보지 않음 */
+  async function askProcess() {
+    try { const r = await API.collect("run", { target: "ext_import" }); return r.message || "처리 요청 완료"; }
+    catch (e) {
+      if (e.code === 429) return "앞서 요청한 처리 작업이 함께 처리합니다(따로 누를 필요 없음)";
+      if (e.missing) return "자동 처리 기능이 아직 설정되지 않았습니다 — GitHub Actions에서 import-files 를 직접 실행하세요";
+      return "처리 요청 실패: " + e.message + " — 잠시 뒤 '대기 파일 처리'를 누르세요";
+    }
   }
   async function drawImportList() {
     const el = $("#implist"); if (!el) return;
