@@ -50,7 +50,7 @@
   function card(c, i) {
     const reason = (c.review && c.review.reasons && c.review.reasons.diff) || c.notes.join(" · ") || "-";
     return `<a class="pcard" href="eval.html?k=${encodeURIComponent(c.key)}">
-      <div class="ph"><span class="rk">${i + 1}</span><b>${esc(c.indication ? String(c.indication).slice(0, 40) : c.name)}</b><span class="small">${esc(c.countryKo)} 허가</span></div>
+      <div class="ph"><span class="rk">${i + 1}</span><b class="ell">${esc(c.indication ? String(c.indication).split(/[.;:(]|\bis indicated\b/i)[0].slice(0, 60) || c.name : c.name)}</b><span class="small">${esc(c.countryKo)} 허가</span></div>
       <div class="hl">${esc(headline(c))}</div>
       <div class="small">${esc(c.name)} ${esc(c.n.form || "")}</div>
       <div class="dt">차별점: ${esc(c.types.join(" · "))}${c.marketFlag ? ` <span class="tag t-wait">${esc(c.marketFlag)}</span>` : ""}</div>
@@ -81,7 +81,8 @@
       <div class="listhead xlh"><h2>우선 검토 품목 ${n(m.a.length)}건${m.a.length > 3 ? ` <span class="small">(점수 상위 3건 · 외 ${n(m.a.length - 3)}건)</span>` : ""}</h2>
         <a class="btn pri" href="eval.html${top[0] ? `?k=${encodeURIComponent(top[0].key)}` : ""}">임상·허가정보와 세부 평가 보기</a></div>
       ${top.length ? `<div class="pcards">${top.map(card).join("")}</div>`
-        : `<div class="card empty">${esc(res.period.l)}은 우선 검토 품목이 없습니다.${alt.length ? " 최근 30일의 우선 검토 품목을 보여 줍니다." : ""}</div>
+        : `<div class="card empty">${esc(res.period.l)}은 우선 검토 품목이 없습니다.${alt.length ? " 최근 30일의 우선 검토 품목을 보여 줍니다." : ""}
+            ${res.coverage < res.cfg.krCoverageMin ? `<br><span class="small">국내 허가정보가 다 채워질 때까지 차별점 판정을 보류 중입니다 — 잠정 후보 ${n(res.cands.filter((c) => c.tentative).length)}건은 <a href="eval.html?show=check">품목별 상세·평가</a>에서 볼 수 있습니다.</span>` : ""}</div>
            ${alt.length ? `<div class="pcards">${alt.map(card).join("")}</div>` : ""}`}
       <div class="xfoot"><span>최근 30일 누적: 신규 허가 ${n(res.d30.s1)}건, 차별화 후보 ${n(res.d30.s2)}건, <b>우선 검토 ${n(res.d30.a.length)}건</b></span>
         <span class="small">구축 단계: 시장 규모 출처 미정(보통으로 계산) · 판권·특허·검토 이력은 담당자 입력 · 중국 공식 허가정보는 수집 불가(상장사 공시만)</span></div>

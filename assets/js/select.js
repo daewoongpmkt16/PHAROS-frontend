@@ -74,11 +74,11 @@
   /* 제형 → 비교용 분류 '정제', '정제(서방)', '흡입제' … */
   const FORMS = [
     [/inhal|nebul|흡입/i, "흡입제"], [/ophthalm|eye drop|점안/i, "점안제"], [/nasal|비강|점비/i, "비강제"],
-    [/inject|infusion|vial|syringe|\bpen\b|for injection|주사|^주$|[가-힣]주\b|[가-힣]주$/i, "주사제"],
+    [/inject|infusion|vial|syringe|\bpen\b|for injection|주사|^주$|[가-힣]주(?=[\d(\s.,/]|$)/i, "주사제"],
     [/transdermal|patch|패치|첩부/i, "패치제"], [/suppositor|좌제|좌약/i, "좌제"],
     [/cream|ointment|\bgel\b|lotion|topical|외용|크림|연고|겔|로션/i, "외용제"],
-    [/capsule|캡슐/i, "캡슐제"], [/tablet|\btab\b|정제|[가-힣]정\b|[가-힣]정$|^정$/i, "정제"],
-    [/syrup|suspension|oral solution|elixir|시럽|현탁|내용액/i, "경구액제"], [/granul|sachet|powder|과립|[가-힣]산$/i, "산·과립제"],
+    [/capsule|캡슐/i, "캡슐제"], [/tablet|\btab\b|정제|[가-힣]정(?=[\d(\s.,/]|$)|^정$/i, "정제"],
+    [/syrup|suspension|oral solution|elixir|시럽|현탁|내용액/i, "경구액제"], [/granul|sachet|powder|과립|[가-힣]산(?=[\d(\s]|$)/i, "산·과립제"],
   ];
   const MODS = [[/extended|prolonged|sustained|modified|controlled[\s-]release|\b(er|sr|xr|cr|xl|mr|la)\b|서방/i, "서방"],
     [/orally disintegrating|\bodt\b|구강붕해/i, "구강붕해"], [/chewable|츄어블/i, "씹는"], [/effervescent|발포/i, "발포"]];
@@ -186,7 +186,8 @@
     if (sameSet.length) {
       if (!n.form) out.check = "이 제품의 제형 정보가 없어 국내 품목과 비교할 수 없음";
       const sameForm = n.form ? sameSet.filter((k) => k.formCat === n.form) : [];
-      if (n.form && !sameForm.length) { out.types.push("제형 차이"); out.notes.push(`국내 제형: ${[...new Set(sameSet.map((k) => k.formCat || "미상"))].join(", ")}`); }
+      if (n.form && !sameForm.length && sameSet.every((k) => !k.formCat)) out.check = out.check || "국내 품목의 제형을 알 수 없어 제형 차이를 판단할 수 없음";
+      else if (n.form && !sameForm.length) { out.types.push("제형 차이"); out.notes.push(`국내 제형: ${[...new Set(sameSet.map((k) => k.formCat || "미상"))].join(", ")}`); }
       const pool = sameForm.length ? sameForm : sameSet;
       if (n.salts.length && pool.every((k) => k.salts.length && !n.salts.some((s) => k.salts.includes(s)))) {
         out.types.push("염 차이"); out.notes.push(`국내 염: ${[...new Set(pool.flatMap((k) => k.salts))].join(", ") || "-"}`);
@@ -200,6 +201,11 @@
     } else out.closest = out.kr[0] || null;
     if (n.strengths.length === 0 && sameSet.length && !out.types.length && !out.same) out.check = out.check || "함량 정보가 없어 비교할 수 없음";
     out.types.sort((a, b) => TYPES.indexOf(a) - TYPES.indexOf(b));
+    if (out.types.length && coverage < cfg.krCoverageMin) {   // 국내 자료가 덜 찼으면 '다르다'는 판정도 잠정 → 확인 필요로
+      out.tentative = out.types[0];
+      out.check = `국내 허가정보 적재 중(${Math.round(coverage * 100)}%) — 국내 품목이 더 들어오면 판정이 바뀔 수 있음`;
+      out.types = [];
+    }
     return out;
   }
 
