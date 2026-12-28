@@ -231,6 +231,7 @@
   async function run(opts) {
     const cfg = opts.cfg || await loadConfig();
     const to = opts.to, from30 = addD(to, -29);
+    if (!UI.SOURCES.length) throw new Error("출처 목록을 읽지 못해 계산할 수 없습니다(107번 SQL 실행 후 새로고침).");
     const srcIds = UI.SOURCES.filter((s) => ["IN", "IL", "CN"].includes(s.country) && !/^cortellis_|_leaflet$|_ingredient$/.test(s.id)).map((s) => s.id);
     const [records, krCount, reviews] = await Promise.all([
       API.approvalsSeen(from30, to, srcIds, addD(from30, -cfg.backfillDays)),

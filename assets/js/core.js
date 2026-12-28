@@ -412,9 +412,16 @@
       $("#out").addEventListener("click", async () => { await API.signOut(); location.replace(b + "login.html"); });
       return;
     }
-    try { SOURCES = await API.sources(); } catch (e) { SOURCES = []; }
+    let srcErr = null;
+    try { SOURCES = await API.sources(); } catch (e) { SOURCES = []; srcErr = e; console.error(e); }
     shell(pageKey, role, user);
     const main = $("#main");
+    if (srcErr) {                                   // 출처 목록을 못 읽으면 건수·필터가 모두 어긋나므로 위에 알림
+      const box = document.createElement("div");
+      box.className = "needfix block bad";
+      box.textContent = `출처 목록을 읽지 못했습니다(${srcErr.message || srcErr.code || srcErr}). 건수·출처 이름·필터가 틀릴 수 있습니다. 관리자: 107번 SQL(조회 속도 개선)을 실행하세요.`;
+      main.parentNode.insertBefore(box, main);
+    }
     if (opts.admin && role !== "admin") { main.innerHTML = `<div class="notice">관리자만 볼 수 있는 화면입니다.</div>`; return; }
     main.innerHTML = "";
     try { await render(main, { role, user }); } catch (e) { fail(main, e); }
