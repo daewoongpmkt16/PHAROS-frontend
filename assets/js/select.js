@@ -63,7 +63,7 @@
       const words = p.split(/[\s\-–]+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean);
       const salts = words.filter((w) => SALT.has(w));
       const base = words.filter((w) => !SALT.has(w) && !STOP.has(w) && !/^\d+$/.test(w)).join(" ");
-      if (base.replace(/[^a-z]/g, "").length >= 3) {
+      if (base.replace(/[^a-z]/g, "").length >= 3 && base.split(" ").length <= 4) {   // 문장(5단어 이상)은 성분명으로 보지 않음
         const prev = out.find((x) => x.base === base);
         if (prev) prev.salts = [...new Set([...prev.salts, ...salts])]; else out.push({ base, salts });
       } else if (salts.length && out.length) out[out.length - 1].salts.push(...salts);   // '(as fumarate)' 처럼 따로 떨어진 염
@@ -110,7 +110,9 @@
   const addD = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
   function normalize(r) {
-    const ingText = r.ingredient || dget(r, "성분명", "주성분", "Active ingredient", "성분·함량", "의약품명") || r.title_en || r.title;
+    // 공시(중국)는 제목이 '…허가 획득 공고' 같은 문장이라 제목에서 성분을 뽑지 않음 → 성분 칸이 없으면 '확인 필요'
+    const titleOk = !/^cn_disc/.test(r.source_id);
+    const ingText = r.ingredient || dget(r, "성분명", "주성분", "Active ingredient", "성분·함량", "의약품명") || (titleOk ? r.title_en || r.title : "");
     const ings = ingredients(ingText);
     const form = formOf(dget(r, "제형", "Dosage form", "제형(추정)"), r.title, dget(r, "의약품명", "성분·함량"));
     return {
@@ -245,7 +247,7 @@
     const kr = krIndex(krRows);
     const rv = new Map(reviews.map((x) => [x.cand_key, x]));
     const cands = s30.items.map((g) => {
-      const c = krErr ? { types: [], notes: [], kr: [], check: "국내 비교 함수가 없습니다(105번 SQL 필요)" } : classify(g, kr, coverage, cfg);
+      const c = krErr ? { types: [], notes: [], kr: [], check: "국내 비교를 못 함: " + (krErr.message || krErr) } : classify(g, kr, coverage, cfg);
       const n = g.n, r = g.n.r;
       const countries = [...g.countries].filter(Boolean);
       const cand = {

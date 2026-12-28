@@ -71,7 +71,7 @@
     const m = res.main, top = m.a.slice(0, 3);
     const alt = !m.a.length ? res.d30.a.slice(0, 3) : [];
     const notes = [];
-    if (res.krErr) notes.push(`국내 비교 함수가 아직 없습니다 — 105번 SQL 을 실행해 주세요(그 전까지 모든 품목이 '확인 필요').`);
+    if (res.krErr) notes.push(`국내 허가 품목 비교에 실패했습니다(그동안 모든 품목이 '확인 필요'): ${res.krErr.message || res.krErr}${res.krErr.code ? " [" + res.krErr.code + "]" : ""}`);
     else if (res.coverage < res.cfg.krCoverageMin) notes.push(`식약처 허가정보 적재 중: ${n(res.krCount)} / ${n(res.krTotal || 0)}품목(${Math.round(res.coverage * 100)}%). 다 채워질 때까지 '국내에 없음'은 '확인 필요'로 보류합니다.`);
     warns.forEach((w) => notes.push(w));
     main.innerHTML = SELECT.head("c", day) + `

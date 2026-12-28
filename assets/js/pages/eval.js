@@ -154,7 +154,7 @@
     R = await SELECT.run({ to: today() });
     const main = $("#main");
     main.innerHTML = SELECT.head("e", today()) + `
-      ${R.krErr ? `<div class="needfix block">국내 비교 함수가 없습니다 — 105번 SQL 을 실행해 주세요.</div>` : R.coverage < R.cfg.krCoverageMin ? `<div class="needfix block">식약처 허가정보 적재 중(${Math.round(R.coverage * 100)}%) — 국내에 없는 것으로 보이는 성분은 '확인 필요(잠정)'로 둡니다.</div>` : ""}
+      ${R.krErr ? `<div class="needfix block">국내 허가 품목 비교 실패: ${esc(R.krErr.message || R.krErr)}</div>` : R.coverage < R.cfg.krCoverageMin ? `<div class="needfix block">식약처 허가정보 적재 중(${Math.round(R.coverage * 100)}%) — 국내에 없는 것으로 보이는 성분은 '확인 필요(잠정)'로 둡니다.</div>` : ""}
       <div class="bar"><div class="seg" id="per">${[["today", "오늘"], ["7", "최근 7일"], ["30", "최근 30일"]].map(([k, l]) => `<button data-k="${k}" class="${S.per === k ? "on" : ""}">${l}</button>`).join("")}</div>
         <select id="show">${[["cand", "차별화 후보·확인 필요"], ["check", "확인 필요만"], ["same", "국내와 같은 제품(제외)"], ["rights", "판권 계약(제외)"], ["all", "전체(신규 허가 모두)"]].map(([k, l]) => `<option value="${k}" ${S.show === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         <input type="search" id="q" placeholder="성분·제품명·적응증·회사" value="${esc(S.q)}"></div>
