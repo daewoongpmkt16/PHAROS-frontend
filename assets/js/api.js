@@ -108,6 +108,36 @@
         if (error) throw error;
         return (data || []).filter((x) => x.id);
       },
+      /* ---- 오늘의 결론 · 품목별 상세·평가(105번 SQL) ---- */
+      async approvalsSeen(from, to, sources, minOfficial) {  // 최초 확인일이 기간 안인 해외 허가 기록(페이지로 나눠 모두)
+        const out = [];                                    // 공식 일자가 아주 오래된 것(과거 자료 적재분)은 DB 에서 미리 거름
+        for (let p = 0; p < 40; p++) {
+          const { data, error } = await sb.from("v_records").select("*").in("source_id", sources).in("event_type", ["APPROVAL", "REGISTRY"])
+            .gte("first_seen_date", from).lte("first_seen_date", to).or(`official_date.gte.${minOfficial || "1900-01-01"},official_date.is.null`)
+            .order("id", { ascending: true }).range(p * 1000, p * 1000 + 999);
+          if (error) throw error;
+          out.push(...data);
+          if (data.length < 1000) break;
+        }
+        return out;
+      },
+      async krMatch(terms) {                             // 성분 이름 → 국내 허가 품목(식약처)
+        const out = [];
+        for (let i = 0; i < terms.length; i += 80) out.push(...ok(await sb.rpc("pharos_kr_match", { p_terms: terms.slice(i, i + 80) })));
+        return out;
+      },
+      async krPermitCount() {
+        const { count, error } = await sb.from("records").select("id", { count: "exact", head: true }).eq("source_id", "kr_mfds_permit");
+        if (error) throw error; return count || 0;
+      },
+      async evalConfig() { const { data, error } = await sb.from("eval_config").select("*").eq("id", 1).maybeSingle(); if (error) throw error; return data; },
+      async saveEvalConfig(config, by) { ok(await sb.from("eval_config").upsert({ id: 1, config, updated_by: by, updated_at: new Date().toISOString() })); },
+      async reviews() { return ok(await sb.from("candidate_reviews").select("*")); },
+      async reviewLog(key) { return ok(await sb.from("candidate_review_log").select("*").eq("cand_key", key).order("edited_at", { ascending: false }).limit(20)); },
+      async saveReview(row, before, reason, editor) {
+        ok(await sb.from("candidate_reviews").upsert({ ...row, updated_by: editor, updated_at: new Date().toISOString() }));
+        ok(await sb.from("candidate_review_log").insert({ cand_key: row.cand_key, before: before || null, after: row, reason, editor }));
+      },
       async fillRates() { return ok(await sb.from("v_fill_rates").select("*")); },
       async watchlist() { return ok(await sb.from("watchlist").select("*").order("created_at", { ascending: false })); },
       async addWatch(keyword, note) { ok(await sb.from("watchlist").insert({ keyword, note })); },

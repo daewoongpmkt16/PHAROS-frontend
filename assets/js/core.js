@@ -80,7 +80,9 @@
   function bindSourcePicker(root, onPick) { $$(".srcpick .chipbtn", root).forEach((b) => b.addEventListener("click", () => onPick(b.dataset.s))); }
 
   const MENU = [
-    { k: "today", href: "index.html", l: "1. 오늘의 신규·변경 정보" },
+    { k: "conclusion", href: "index.html", l: "오늘의 결론" },
+    { k: "eval", href: "eval.html", l: "품목별 상세·평가" },
+    { k: "today", href: "today.html", l: "1. 오늘의 신규·변경 정보" },
     { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·인도·이스라엘)" },
     { k: "phase", href: "phase.html", l: "3. 개발 단계별 현황" },
     { k: "watch", href: "watch.html", l: "4. 관심 품목 추적" },
@@ -417,5 +419,5 @@
 
   window.UI = { $, $$, esc, n, fmtTs, addDays, today, qs, EV, PH, ST, TABS, LATE_TIP,
     COUNTRIES, cName, getCountry, setCountry, srcGroups, countrySrc, countryBar, bindCountryBar, sourcePicker, bindSourcePicker, changeSummary, fieldKo, get SOURCES() { return SOURCES; }, set SOURCES(v) { SOURCES = v; },
-    srcName, srcOrg, fmtVal, recordTable, keyTable, keyCols, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
+    srcName, srcOrg, fmtVal, isDocRow, prettyVal, recordTable, keyTable, keyCols, bindRows, openDetail, sourceOptions, downloadCsv, fail, applyWidths, boot };
 })();
