@@ -74,7 +74,7 @@
   /* 제형 → 비교용 분류 '정제', '정제(서방)', '흡입제' … */
   const FORMS = [
     [/inhal|nebul|흡입/i, "흡입제"], [/ophthalm|eye drop|점안/i, "점안제"], [/nasal|비강|점비/i, "비강제"],
-    [/inject|infusion|vial|syringe|\bpen\b|for injection|주사|^주$|[가-힣]주(?=[\d(\s.,/]|$)/i, "주사제"],
+    [/inject|infusion|vial|syringe|\bpen\b|for injection|cartridge|ampoule|주사|펜|프리필드|시린지|바이알|카트리지|앰플|^주$|[가-힣]주(?=[\d(\s.,/]|$)/i, "주사제"],
     [/transdermal|patch|패치|첩부/i, "패치제"], [/suppositor|좌제|좌약/i, "좌제"],
     [/cream|ointment|\bgel\b|lotion|topical|외용|크림|연고|겔|로션/i, "외용제"],
     [/capsule|캡슐/i, "캡슐제"], [/tablet|\btab\b|정제|[가-힣]정(?=[\d(\s.,/]|$)|^정$/i, "정제"],
@@ -163,7 +163,9 @@
   }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const baseOf = (b) => b.split(" ")[0];      // 'formoterol' == 'formoterol' (뒤에 붙은 말은 무시하고 첫 단어로도 맞춰 봄)
-  const hasBase = (k, b) => k.bases.includes(b) || k.bases.some((x) => baseOf(x) === baseOf(b));
+  /* 같은 성분의 산·염 이름 맞추기: 'hyaluronic acid' ↔ 'sodium hyaluronate', 'valproic acid' ↔ 'valproate' → 'hyaluron', 'valpro' */
+  const stem = (b) => { const w = b.replace(/\s+acid$/, "").split(" ")[0]; return w.length > 6 ? w.replace(/(ic|ate|ite)$/, "") : w; };
+  const hasBase = (k, b) => k.bases.includes(b) || k.bases.some((x) => baseOf(x) === baseOf(b) || stem(x) === stem(b));
 
   function classify(item, kr, coverage, cfg) {
     const n = item.n, out = { types: [], notes: [], kr: [], closest: null };
@@ -186,7 +188,8 @@
     if (sameSet.length) {
       if (!n.form) out.check = "이 제품의 제형 정보가 없어 국내 품목과 비교할 수 없음";
       const sameForm = n.form ? sameSet.filter((k) => k.formCat === n.form) : [];
-      if (n.form && !sameForm.length && sameSet.every((k) => !k.formCat)) out.check = out.check || "국내 품목의 제형을 알 수 없어 제형 차이를 판단할 수 없음";
+      if (n.form && !sameForm.length && sameSet.some((k) => !k.formCat))   // 제형을 모르는 국내 품목이 하나라도 있으면 '다르다'고 단정하지 않음
+        out.check = out.check || `국내 같은 성분 품목 중 제형을 알 수 없는 것이 있어 제형 차이를 단정할 수 없음(${sameSet.filter((k) => !k.formCat).map((k) => k.title).slice(0, 3).join(", ")})`;
       else if (n.form && !sameForm.length) { out.types.push("제형 차이"); out.notes.push(`국내 제형: ${[...new Set(sameSet.map((k) => k.formCat || "미상"))].join(", ")}`); }
       const pool = sameForm.length ? sameForm : sameSet;
       if (n.salts.length && pool.every((k) => k.salts.length && !n.salts.some((s) => k.salts.includes(s)))) {
@@ -249,7 +252,7 @@
     const krTotal = Number(krSrc.total_on_site) || 0;
     const coverage = krTotal ? Math.min(1, krCount / krTotal) : (krCount > 30000 ? 1 : 0);
     const s30 = stage1(records, from30, to, cfg);
-    const terms = [...new Set(s30.items.flatMap((g) => g.n.bases.flatMap((b) => [b, baseOf(b)])))].filter((t) => t.length >= 4);
+    const terms = [...new Set(s30.items.flatMap((g) => g.n.bases.flatMap((b) => [b, baseOf(b), stem(b)])))].filter((t) => t.length >= 4);
     let krRows = [], krErr = null;
     try { krRows = terms.length ? await API.krMatch(terms) : []; } catch (e) { krErr = e; }
     const kr = krIndex(krRows);
