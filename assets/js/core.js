@@ -377,9 +377,12 @@
     const b = base();
     const link = (m) => `<a href="${b}${m.href}" class="${m.k === pageKey ? "on" : ""}">${esc(m.l)}</a>`;
     const grp = MENU.find((g) => g.tabs.some((t) => t.k === pageKey));
-    const glink = (g) => `<a href="${b}${g.tabs[0].href}" class="${g === grp ? "on" : ""}">${esc(g.l)}</a>`;
-    const sub = grp && grp.tabs.length > 1 && !grp.ownTabs
-      ? `<div class="subtabs">${grp.tabs.map((t) => `<a href="${b}${t.href}" class="${t.k === pageKey ? "on" : ""}">${esc(t.l)}</a>`).join("")}</div>` : "";
+    /* 왼쪽 메뉴: 큰 메뉴 아래에 하위 메뉴(화면이 2개 이상인 묶음만) */
+    const glink = (g) => g.tabs.length < 2
+      ? `<a href="${b}${g.tabs[0].href}" class="${g === grp ? "on" : ""}">${esc(g.l)}</a>`
+      : `<div class="mgrp ${g === grp ? "open" : ""}"><a href="${b}${g.tabs[0].href}" class="mhead ${g === grp ? "in" : ""}">${esc(g.l)}</a>
+          ${g.tabs.map((t) => `<a href="${b}${t.href}" class="msub ${t.k === pageKey ? "on" : ""}">${esc(t.l)}</a>`).join("")}</div>`;
+    const sub = "";
     document.getElementById("app").innerHTML = `
       <header class="hdr">
         <div class="logo"><b>PHAROS</b><small>중국·인도·이스라엘 임상·허가정보 자동 수집 시스템</small></div>
