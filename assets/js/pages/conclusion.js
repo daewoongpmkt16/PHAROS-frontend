@@ -46,7 +46,7 @@
       "용량 차이": `국내에 없는 함량 ${c.n.strengths.slice(0, 2).join("·")}`,
     })[c.type] || c.type;
   }
-  const nextStep = (c) => (c.review && c.review.next_step) || (!c.review || !c.review.rights || c.review.rights === "확인 필요" ? "판권·특허 확인" : "국내 허가 요건 확인");
+  const nextStep = (c) => (c.review && c.review.next_step) || (!c.review || !c.review.rights || /확인 (필요|전)/.test(c.review.rights) ? "판권·특허 확인" : "국내 허가 요건 확인");
   function card(c, i) {
     const reason = (c.review && c.review.reasons && c.review.reasons.diff) || c.notes.join(" · ") || "-";
     return `<a class="pcard" href="eval.html?k=${encodeURIComponent(c.key)}">

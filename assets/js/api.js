@@ -80,6 +80,7 @@
         }
         return ok(await sb.rpc("dash_day_counts", { p_day: day, p_source: source || null }));
       },
+      async recordsByIds(ids) { return ids.length ? ok(await sb.from("v_records").select("*").in("id", ids)) : []; },
       async recordById(id) { const { data, error } = await sb.from("v_records").select("*").eq("id", id).maybeSingle(); if (error) throw error; return data; },
       async phaseCounts(from, sources) {
         try { return ok(await sb.rpc("dash_phase_src", { p_from: from || null, p_sources: sources && sources.length ? sources : null })); }
