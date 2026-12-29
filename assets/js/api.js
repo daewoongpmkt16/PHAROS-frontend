@@ -122,11 +122,11 @@
         return out;
       },
       async krMatch(terms) {                             // 성분 이름 → 국내 허가 품목(식약처)
-        const parts = [];                                  // 묶음을 동시에(4개씩) 보내 기다리는 시간을 줄임
-        for (let i = 0; i < terms.length; i += 60) parts.push(terms.slice(i, i + 60));
+        const parts = [];                                  // 40개씩 묶어 2묶음씩 동시에(한 번에 너무 많으면 시간 제한에 걸림)
+        for (let i = 0; i < terms.length; i += 40) parts.push(terms.slice(i, i + 40));
         const out = [];
-        for (let i = 0; i < parts.length; i += 4) {
-          const rs = await Promise.all(parts.slice(i, i + 4).map((p) => sb.rpc("pharos_kr_match", { p_terms: p })));
+        for (let i = 0; i < parts.length; i += 2) {
+          const rs = await Promise.all(parts.slice(i, i + 2).map((p) => sb.rpc("pharos_kr_match", { p_terms: p })));
           rs.forEach((r) => out.push(...ok(r)));
         }
         return out;
