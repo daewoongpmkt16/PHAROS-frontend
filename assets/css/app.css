@@ -270,3 +270,7 @@ table.cmpt tr.diff td{background:#e8f0fe;font-weight:700}table.cmpt tbody tr{cur
 a.btn{text-decoration:none;display:inline-flex;align-items:center}td.nw{white-space:nowrap}
 dl.dkv{display:grid;grid-template-columns:84px 1fr;gap:8px 12px;margin:0 0 12px}dl.dkv dt{color:var(--mute);font-size:13px}dl.dkv dd{margin:0;font-size:14px}
 .pcard .ph b.ell{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 단계 변화 · 약 국가별 현황 */
+td.ar{color:var(--brand);font-weight:900;text-align:center}
+.gr.wide{width:auto;padding:0 10px;height:26px;font-size:13px}
+table.mx td{vertical-align:middle}

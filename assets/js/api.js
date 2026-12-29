@@ -59,8 +59,11 @@
         if (f.to) qb = qb.lte("detected_date", f.to);
         if (f.recordId) qb = qb.eq("record_id", f.recordId);
         if (f.lateOnly) qb = qb.eq("stage", "late");
+        if (f.fields && f.fields.length) qb = qb.overlaps("changed_fields", f.fields);   // 예: 단계·상태가 바뀐 것만
         return ok(await range(qb.order("detected_at", { ascending: false }), f));
       },
+      async progress(from, to) { return ok(await sb.rpc("pharos_progress", { p_from: from, p_to: to })); },   // 111번 SQL
+      async drugLookup(q) { return ok(await sb.rpc("pharos_drug_lookup", { p_q: q })); },
       async dayCounts(day, source, sources) {
         if (!source && sources && sources.length) {           // 나라별: 99번 SQL 함수(없으면 출처마다 세어 합침)
           try { return ok(await sb.rpc("dash_day_counts_src", { p_day: day, p_sources: sources })); }
