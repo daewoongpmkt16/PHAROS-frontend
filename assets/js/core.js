@@ -401,8 +401,14 @@
       return location.replace(b + "login.html?next=" + encodeURIComponent(next));
     }
     const user = await API.me();
-    let role = null, roleErr = null;
-    try { role = await API.myRole(); } catch (e) { roleErr = e; console.error(e); }
+    /* 화면을 옮길 때마다 같은 것을 다시 묻지 않게 잠깐(5분) 기억. 수집·검증 현황 화면은 항상 새로 읽음 */
+    const fresh = pageKey === "status" || /[?&]fresh=1/.test(location.search);
+    const memo = (k, ttl) => { if (fresh || API.mode !== "live") return null; try { const x = JSON.parse(sessionStorage.getItem(k) || "null");
+      return x && Date.now() - x.t < ttl * 1000 ? x.v : null; } catch (e) { return null; } };
+    const keep = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
+    const uid = user ? user.id : "";
+    let role = memo("pharos.role." + uid, 300), roleErr = null;
+    if (!role) { try { role = await API.myRole(); if (role) keep("pharos.role." + uid, role); } catch (e) { roleErr = e; console.error(e); } }
     if (!role) {
       const why = roleErr
         ? `권한을 확인하지 못했습니다(오류: ${esc(roleErr.message || roleErr.code || roleErr)}). DB 권한 설정(41_rls.sql)을 확인하세요.`
@@ -413,7 +419,9 @@
       return;
     }
     let srcErr = null;
-    try { SOURCES = await API.sources(); } catch (e) { SOURCES = []; srcErr = e; console.error(e); }
+    const cachedSrc = memo("pharos.sources", 300);
+    if (cachedSrc && cachedSrc.length) SOURCES = cachedSrc;
+    else { try { SOURCES = await API.sources(); if (SOURCES.length) keep("pharos.sources", SOURCES); } catch (e) { SOURCES = []; srcErr = e; console.error(e); } }
     shell(pageKey, role, user);
     const main = $("#main");
     if (srcErr) {                                   // 출처 목록을 못 읽으면 건수·필터가 모두 어긋나므로 위에 알림

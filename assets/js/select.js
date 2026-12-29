@@ -241,7 +241,8 @@
     const srcIds = UI.SOURCES.filter((s) => ["IN", "IL", "CN"].includes(s.country) && !/^cortellis_|_leaflet$|_ingredient$/.test(s.id)).map((s) => s.id);
     const [records, krCount, reviews] = await Promise.all([
       API.approvalsSeen(from30, to, srcIds, addD(from30, -cfg.backfillDays)),
-      API.krPermitCount().catch(() => 0),
+      Promise.resolve(Number((UI.SOURCES.find((x) => x.id === "kr_mfds_permit") || {}).record_count) || 0)
+        .then((c) => c || API.krPermitCount().catch(() => 0)),
       API.reviews().catch((e) => { opts.warn && opts.warn("평가 저장 표가 없습니다 — 105번 SQL 을 실행해 주세요. (" + e.message + ")"); return []; }),
     ]);
     const krSrc = UI.SOURCES.find((s) => s.id === "kr_mfds_permit") || {};
