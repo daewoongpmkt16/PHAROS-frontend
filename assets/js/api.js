@@ -70,6 +70,11 @@
         for (let i = 0; i < ids.length; i += 200) out.push(...ok(await sb.from("v_records").select("*").in("id", ids.slice(i, i + 200))));
         return out.sort((a, b) => String(b.official_date || "").localeCompare(String(a.official_date || "")));
       },
+      /* 인사이트(115번 SQL) */
+      async topCompanies(from, to, basis) { return ok(await sb.rpc("pharos_top_companies", { p_from: from, p_to: to, p_basis: basis })); },
+      async topIndications(from, to, basis) { return ok(await sb.rpc("pharos_top_indications", { p_from: from, p_to: to, p_basis: basis })); },
+      async upcoming(days) { return ok(await sb.rpc("pharos_upcoming", { p_days: days })); },
+      async krCtOrigin(from, to) { return ok(await sb.rpc("pharos_kr_ct_origin", { p_from: from, p_to: to })); },
       async drugLookup(q) { return ok(await sb.rpc("pharos_drug_lookup", { p_q: q })); },
       async dayCounts(day, source, sources) {
         if (!source && sources && sources.length) {           // 나라별: 99번 SQL 함수(없으면 출처마다 세어 합침)

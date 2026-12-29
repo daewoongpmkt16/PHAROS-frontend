@@ -289,3 +289,18 @@ table.sumt td a.on{background:var(--brand);color:#fff}table.sumt tr.tot td{font-
 .side a.msub::before{content:"";position:absolute;left:16px;top:50%;width:5px;height:5px;border-radius:50%;background:#7f96b4;transform:translateY(-50%)}
 .side a.msub.on{background:#ffffff26;color:#fff;font-weight:700;box-shadow:inset 3px 0 0 #8fb8ff}
 .side a.msub.on::before{background:#8fb8ff}
+/* 인사이트 */
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.igrid .card{margin-bottom:18px}
+#co,#ind{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.ic ol{margin:6px 0 10px;padding-left:20px}
+.bars .brow{display:grid;grid-template-columns:110px 1fr 50px 40px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.bars .bar{height:8px;background:#e6ebf1;border-radius:4px;overflow:hidden;margin:0;padding:0}.bars .bar i{display:block;height:100%;background:var(--brand)}
+/* 월간 보고 */
+.report{background:#fff;border:1px solid var(--line);border-radius:10px;padding:28px 32px;max-width:1100px}
+.report h1{font-size:24px;margin:0 0 4px}.report h2{font-size:17px;margin:22px 0 8px;color:var(--navy)}
+.report .kpi{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;list-style:none;padding:0;margin:0}
+.report .kpi li{background:#f3f6fa;border-radius:8px;padding:12px;text-align:center}.report .kpi b{display:block;font-size:26px;color:var(--navy)}
+.report .kpi span{font-size:12px;color:var(--mute)}.report section.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.report footer{margin-top:24px;border-top:1px solid var(--line);padding-top:10px}
+@media print{.hdr,.side,.noprint,.demo,.needfix.bad{display:none!important}.wrap{display:block;background:none}main{padding:0}
+  .report{border:0;padding:0;max-width:none}.report table{font-size:11px}th{position:static}}
+@media (max-width:1100px){.igrid,.report section.two{grid-template-columns:1fr}.report .kpi{grid-template-columns:repeat(3,1fr)}}

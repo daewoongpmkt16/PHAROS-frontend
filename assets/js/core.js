@@ -88,6 +88,7 @@
       { k: "progress", href: "progress.html", l: "단계 변화·마일스톤" }] },
     { l: "약별 현황·관심 품목", tabs: [{ k: "drug", href: "drug.html", l: "약 국가별 현황" }, { k: "watch", href: "watch.html", l: "관심 품목 추적" },
       { k: "kr", href: "kr.html", l: "국내 미보유 후보(이전 화면)" }] },
+    { l: "인사이트·보고", tabs: [{ k: "insights", href: "insights.html", l: "인사이트" }, { k: "report", href: "report.html", l: "월간 요약 보고" }] },
     { l: "수집·검증 현황", tabs: [{ k: "status", href: "status.html", l: "수집·검증 현황" }] },
   ];
   const ADMIN_MENU = [{ k: "admin-users", href: "admin/users.html", l: "사용자 권한" }];
