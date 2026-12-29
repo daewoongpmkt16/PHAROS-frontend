@@ -79,19 +79,16 @@
   }
   function bindSourcePicker(root, onPick) { $$(".srcpick .chipbtn", root).forEach((b) => b.addEventListener("click", () => onPick(b.dataset.s))); }
 
+  /* 메뉴: 비슷한 화면은 한 메뉴로 묶고, 화면 위쪽 탭으로 오감(각 화면 주소는 그대로) */
   const MENU = [
-    { k: "conclusion", href: "index.html", l: "오늘의 결론" },
-    { k: "eval", href: "eval.html", l: "품목별 상세·평가" },
-    { k: "today", href: "today.html", l: "1. 오늘의 신규·변경 정보" },
-    { k: "records", href: "records.html", l: "2. 임상·허가정보(중국·인도·이스라엘)" },
-    { k: "phase", href: "phase.html", l: "3. 개발 단계별 현황" },
-    { k: "watch", href: "watch.html", l: "4. 관심 품목 추적" },
-    { k: "alerts", href: "alerts.html", l: "5. 알림 이력" },
-    { k: "summary", href: "summary.html", l: "국가·기간별 집계" },
-    { k: "progress", href: "progress.html", l: "단계 변화·마일스톤" },
-    { k: "drug", href: "drug.html", l: "약 국가별 현황" },
-    { k: "kr", href: "kr.html", l: "6. 국내 미보유 후보 비교" },
-    { k: "status", href: "status.html", l: "7. 수집·검증 현황" },
+    { l: "오늘의 결론", tabs: [{ k: "conclusion", href: "index.html", l: "오늘의 결론" }, { k: "eval", href: "eval.html", l: "품목별 상세·평가" }], ownTabs: true },
+    { l: "신규·변경 정보", tabs: [{ k: "today", href: "today.html", l: "오늘" }, { k: "alerts", href: "alerts.html", l: "기간별(알림 이력)" }] },
+    { l: "임상·허가정보(원자료)", tabs: [{ k: "records", href: "records.html", l: "나라·출처별 원자료" }] },
+    { l: "집계·단계 변화", tabs: [{ k: "summary", href: "summary.html", l: "국가·기간별 집계" }, { k: "phase", href: "phase.html", l: "개발 단계별 현황" },
+      { k: "progress", href: "progress.html", l: "단계 변화·마일스톤" }] },
+    { l: "약별 현황·관심 품목", tabs: [{ k: "drug", href: "drug.html", l: "약 국가별 현황" }, { k: "watch", href: "watch.html", l: "관심 품목 추적" },
+      { k: "kr", href: "kr.html", l: "국내 미보유 후보(이전 화면)" }] },
+    { l: "수집·검증 현황", tabs: [{ k: "status", href: "status.html", l: "수집·검증 현황" }] },
   ];
   const ADMIN_MENU = [{ k: "admin-users", href: "admin/users.html", l: "사용자 권한" }];
 
@@ -379,6 +376,10 @@
   function shell(pageKey, role, user) {
     const b = base();
     const link = (m) => `<a href="${b}${m.href}" class="${m.k === pageKey ? "on" : ""}">${esc(m.l)}</a>`;
+    const grp = MENU.find((g) => g.tabs.some((t) => t.k === pageKey));
+    const glink = (g) => `<a href="${b}${g.tabs[0].href}" class="${g === grp ? "on" : ""}">${esc(g.l)}</a>`;
+    const sub = grp && grp.tabs.length > 1 && !grp.ownTabs
+      ? `<div class="subtabs">${grp.tabs.map((t) => `<a href="${b}${t.href}" class="${t.k === pageKey ? "on" : ""}">${esc(t.l)}</a>`).join("")}</div>` : "";
     document.getElementById("app").innerHTML = `
       <header class="hdr">
         <div class="logo"><b>PHAROS</b><small>중국·인도·이스라엘 임상·허가정보 자동 수집 시스템</small></div>
@@ -387,10 +388,10 @@
       </header>
       ${API.mode === "demo" ? '<div class="demo">샘플 데이터로 화면을 보여주는 중입니다(실제 수집 데이터 아님). assets/js/config.js 에 Supabase 정보를 넣으면 실데이터로 바뀝니다.</div>' : ""}
       <div class="wrap">
-        <nav class="side">${MENU.map(link).join("")}
+        <nav class="side">${MENU.map(glink).join("")}
           ${role === "admin" ? `<div class="grp">관리</div>${ADMIN_MENU.map(link).join("")}` : ""}
           <div class="foot">모든 숫자는 PHAROS DB 실데이터 기준입니다. 공식 일자와 최초 확인일을 구분해 표시합니다.</div></nav>
-        <main id="main"><div class="loading">불러오는 중…</div></main>
+        <div class="mainwrap">${sub}<main id="main"><div class="loading">불러오는 중…</div></main></div>
       </div>`;
     $("#logout").addEventListener("click", async () => { await API.signOut(); try { sessionStorage.removeItem("pharos-demo"); } catch (e) { /* */ } location.replace(b + "login.html"); });
     const last = SOURCES.map((s) => s.last_run_at).filter(Boolean).sort().pop();

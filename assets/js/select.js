@@ -53,6 +53,35 @@
     return [...out];
   }
 
+  /* 같은 성분 다른 이름(나라별 일반명 INN·BAN·USAN 차이). 앞쪽 이름으로 맞춰 비교하고, 국내 검색은 모든 이름으로 */
+  const SYN_GROUPS = [
+    ["paracetamol", "acetaminophen"], ["salbutamol", "albuterol"], ["levosalbutamol", "levalbuterol"], ["adrenaline", "epinephrine"],
+    ["noradrenaline", "norepinephrine"], ["glibenclamide", "glyburide"], ["lidocaine", "lignocaine"], ["furosemide", "frusemide"],
+    ["amoxicillin", "amoxycillin"], ["cefalexin", "cephalexin"], ["cefazolin", "cephazolin"], ["cefradine", "cephradine"],
+    ["cefalotin", "cephalothin"], ["ciclosporin", "cyclosporine", "cyclosporin"], ["rifampicin", "rifampin"],
+    ["mesalazine", "mesalamine"], ["levothyroxine", "thyroxine", "l-thyroxine"], ["colecalciferol", "cholecalciferol", "vitamin d3"],
+    ["ergocalciferol", "vitamin d2"], ["pethidine", "meperidine"], ["isoprenaline", "isoproterenol"], ["orciprenaline", "metaproterenol"],
+    ["aciclovir", "acyclovir"], ["valaciclovir", "valacyclovir"], ["dexamfetamine", "dextroamphetamine"], ["amfetamine", "amphetamine"],
+    ["methylthioninium", "methylene blue"], ["bendroflumethiazide", "bendrofluazide"], ["chlorphenamine", "chlorpheniramine"],
+    ["dexchlorpheniramine", "dexchlorphenamine"], ["clomifene", "clomiphene"], ["dosulepin", "dothiepin"], ["flupentixol", "flupenthixol"],
+    ["tetracosactide", "cosyntropin"], ["estradiol", "oestradiol"], ["ethinylestradiol", "ethinyl estradiol", "ethinyloestradiol"],
+    ["phenobarbital", "phenobarbitone"], ["cromoglicate", "cromolyn", "cromoglycate"], ["beclometasone", "beclomethasone"],
+    ["formoterol", "eformoterol"], ["glycopyrronium", "glycopyrrolate"], ["tetracaine", "amethocaine"], ["aspirin", "acetylsalicylic acid"],
+    ["glyceryl trinitrate", "nitroglycerin", "nitroglycerine"], ["hydroxycarbamide", "hydroxyurea"], ["tioguanine", "thioguanine"],
+    ["dimeticone", "dimethicone"], ["sulfasalazine", "sulphasalazine"], ["sulfadiazine", "sulphadiazine"], ["gentamicin", "gentamycin"],
+    ["torasemide", "torsemide"], ["trihexyphenidyl", "benzhexol"], ["metamizole", "dipyrone"], ["phytomenadione", "phytonadione", "vitamin k1"],
+    ["dicycloverine", "dicyclomine"], ["acetylcysteine", "n-acetylcysteine"], ["cyanocobalamin", "vitamin b12"], ["thiamine", "vitamin b1"],
+    ["pyridoxine", "vitamin b6"], ["ascorbic acid", "vitamin c"], ["retinol", "vitamin a"], ["tocopherol", "vitamin e"],
+    ["folic acid", "folate"], ["somatropin", "growth hormone"], ["alfacalcidol", "1-alpha-hydroxycholecalciferol"],
+    ["indometacin", "indomethacin"], ["oxetacaine", "oxethazaine"], ["chlortalidone", "chlorthalidone"], ["ciclopirox", "ciclopiroxolamine"], ["mitoxantrone", "mitozantrone"], ["lisdexamfetamine", "lisdexamphetamine"],
+    ["simeticone", "simethicone"], ["levomepromazine", "methotrimeprazine"],
+    ["guaifenesin", "guaiphenesin"], ];
+  const sk = (x) => String(x).toLowerCase().replace(/[\s-]/g, "");
+  const SYN = {}, SYN_ALL = {};
+  for (const g of SYN_GROUPS) for (const x of g) { SYN[sk(x)] = g[0]; SYN_ALL[sk(x)] = g; }
+  const canon = (b) => SYN[sk(b)] || b;
+  const variants = (b) => SYN_ALL[sk(b)] || [b];
+
   /* 성분 문자열 → [{base, salts}] (영문만. 한글·한자 성분은 비교 불가로 빈 목록) */
   function ingredients(text) {
     let s = String(text || "").toLowerCase();
@@ -63,7 +92,7 @@
     for (const p of parts) {
       const words = p.split(/[\s\-–]+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean);
       const salts = words.filter((w) => SALT.has(w));
-      const base = words.filter((w) => !SALT.has(w) && !STOP.has(w) && !/^\d+$/.test(w)).join(" ");
+      const base = canon(words.filter((w) => !SALT.has(w) && !STOP.has(w) && !/^\d+$/.test(w)).join(" "));
       if (base.replace(/[^a-z]/g, "").length >= 3 && base.split(" ").length <= 4) {   // 문장(5단어 이상)은 성분명으로 보지 않음
         const prev = out.find((x) => x.base === base);
         if (prev) prev.salts = [...new Set([...prev.salts, ...salts])]; else out.push({ base, salts });
@@ -273,7 +302,7 @@
     const krTotal = Number(krSrc.total_on_site) || 0;
     const coverage = krTotal ? Math.min(1, krCount / krTotal) : (krCount > 30000 ? 1 : 0);
     const s30 = stage1(records, from30, to, cfg);
-    const terms = [...new Set(s30.items.flatMap((g) => g.n.bases.flatMap((b) => [b, baseOf(b), stem(b)])))].filter((t) => t.length >= 4);
+    const terms = [...new Set(s30.items.flatMap((g) => g.n.bases.flatMap((b) => [...variants(b), baseOf(b), stem(b)])))].filter((t) => t.length >= 4);
     let krRows = [], krErr = null;
     try { krRows = terms.length ? await API.krMatch(terms) : []; } catch (e) { krErr = e; }
     const kr = krIndex(krRows);
@@ -315,5 +344,5 @@
       <div class="xtabs"><span class="small">${UI.esc(day)} 기준</span>
         <a class="${active === "c" ? "on" : ""}" href="index.html">오늘의 결론</a><a class="${active === "e" ? "on" : ""}" href="eval.html">품목별 상세·평가</a></div></div>`;
   }
-  window.SELECT = { head, run, loadConfig, DEFAULT_CONFIG, TYPES, addD, ingredients, formOf, strengths, freqOf, stage1, classify, krIndex, score, grade };
+  window.SELECT = { canon, variants, head, run, loadConfig, DEFAULT_CONFIG, TYPES, addD, ingredients, formOf, strengths, freqOf, stage1, classify, krIndex, score, grade };
 })();

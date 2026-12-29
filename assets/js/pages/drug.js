@@ -32,8 +32,11 @@
     if (S.q.trim().length < 3) { box.innerHTML = `<div class="empty">성분명·개발코드·제품명을 3글자 이상 입력하세요. 예: semaglutide, HRS-9531, 키트루다</div>`; return; }
     box.innerHTML = `<div class="loading">찾는 중…</div>`;
     try {
-      const rows = await API.drugLookup(S.q.trim());
-      box.innerHTML = rows.length ? matrix(rows) : `<div class="empty">'${esc(S.q)}'로 찾은 기록이 없습니다. 영문 성분명이나 개발코드로도 찾아보세요(중국 공시는 중국어 이름일 수 있음).</div>`;
+      const vs = SELECT.variants(S.q.trim().toLowerCase());          // 같은 성분 다른 이름(예: paracetamol ↔ acetaminophen)도 함께
+      const seen = new Set(), rows = [];
+      for (const part of await Promise.all(vs.map((v) => API.drugLookup(v)))) for (const r of part) if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
+      rows.sort((a, b) => b.rank - a.rank || String(b.official_date || "").localeCompare(String(a.official_date || "")));
+      box.innerHTML = (vs.length > 1 ? `<div class="small">같은 성분 다른 이름도 함께 찾음: ${esc(vs.join(", "))}</div>` : "") + (rows.length ? matrix(rows) : `<div class="empty">'${esc(S.q)}'로 찾은 기록이 없습니다. 영문 성분명이나 개발코드로도 찾아보세요(중국 공시는 중국어 이름일 수 있음).</div>`);
       $$("#res a[data-id]").forEach((a) => a.addEventListener("click", async (e) => { e.preventDefault(); const r = await API.recordById(+a.dataset.id); if (r) openDetail(r); }));
     } catch (e) { box.innerHTML = `<div class="needfix block">${esc(/function|does not exist|schema cache/i.test(e.message) ? "111번 SQL 을 실행해 주세요. " : "")}${esc(e.message)}</div>`; }
   }
