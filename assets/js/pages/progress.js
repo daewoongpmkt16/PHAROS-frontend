@@ -3,17 +3,19 @@
 (function () {
   const { $, $$, esc, n, fmtTs, addDays, today, fail, getCountry, cName, countrySrc, countryBar, bindCountryBar, changeSummary, srcName, openDetail } = UI;
   const S = { days: 30, c: getCountry() };
-  const STAGE_FIELDS = ["phase", "status", "stage", "event_type", "approval_no"];
+  /* 단계·상태 + 주요 마일스톤(임상 결과 공개, 종료일, 허가 상태 등) */
+  const STAGE_FIELDS = ["phase", "status", "stage", "event_type", "approval_no", "상태", "진행 상태", "허가 상태", "결과 공개", "결과 최초 게시일",
+    "주요 종료일", "종료일", "임상 단계", "허가일", "허가번호", "심사 결론"];
 
   async function render(main) {
     const to = today(), from = addDays(to, -(S.days - 1));
-    main.innerHTML = `<h1>단계 변화${S.c !== "all" ? ` — ${esc(cName(S.c))}` : ""}</h1>
+    main.innerHTML = `<h1>단계 변화·마일스톤${S.c !== "all" ? ` — ${esc(cName(S.c))}` : ""}</h1>
       <p class="sub">약이 다음 단계로 넘어간 것(예: 1상 → 2상, 3상 → 허가)과, 이미 받은 기록의 단계·상태가 바뀐 것을 모아 봅니다. 기준: PHAROS 최초 확인일·변경 감지일.</p>
       ${countryBar(S.c)}
       <div class="bar"><div class="seg" id="days">${[7, 30, 90].map((d) => `<button data-d="${d}" class="${S.days === d ? "on" : ""}">최근 ${d}일</button>`).join("")}</div>
         <span class="small">${esc(from)} ~ ${esc(to)}</span></div>
       <div class="card"><div class="listhead nb"><h2>약 단위 진전</h2><span class="small">같은 나라에서 같은 약(성분명·개발코드)의 이전 기록보다 높은 단계가 새로 나타난 경우</span></div><div id="pg"><div class="loading">계산 중…</div></div></div>
-      <div class="card"><div class="listhead nb"><h2>기록의 단계·상태 변경</h2><span class="small">이미 받은 기록(같은 임상·허가 번호)의 단계·상태·허가번호가 바뀐 경우</span></div><div id="ch"><div class="loading">불러오는 중…</div></div></div>`;
+      <div class="card"><div class="listhead nb"><h2>단계·상태·마일스톤 변경</h2><span class="small">이미 받은 기록(같은 임상·허가 번호)의 단계·상태·허가번호가 바뀌거나, 임상 결과 공개·종료일 같은 마일스톤이 생긴 경우</span></div><div id="ch"><div class="loading">불러오는 중…</div></div></div>`;
     bindCountryBar(main, (c) => { S.c = c; render(main); });
     $$("#days button").forEach((b) => b.addEventListener("click", () => { S.days = +b.dataset.d; render(main); }));
     const srcs = countrySrc(S.c);
@@ -39,5 +41,5 @@
       $$("#ch a[data-id]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); open(+a.dataset.id); }));
     }).catch((e) => { $("#ch").innerHTML = `<div class="needfix block">${esc(e.message)}</div>`; });
   }
-  UI.boot("progress", render);
+  UI.boot("progress", render);   // 기간별 '임상 결과 공개' 건수는 국가·기간별 집계 화면에
 })();

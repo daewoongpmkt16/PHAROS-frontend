@@ -52,6 +52,8 @@
       ${c.kr.length ? `<details><summary class="small">같은 성분이 든 국내 허가 품목 ${n(c.kr.length)}개</summary><ul class="small plain">${c.kr.slice(0, 30).map((x) =>
         `<li>${esc(x.title)} · ${esc(x.formCat || "-")} · ${esc(x.strengths.join(", ") || "-")} · ${esc(x.company || "")} <span class="muted">${esc(x.status || "")}</span></li>`).join("")}</ul>
         <a class="small" href="records.html?c=KR&source=kr_mfds_permit&q=${encodeURIComponent(c.n.bases[0] || "")}">식약처 허가정보 원자료에서 보기 ↗</a></details>` : ""}
+      ${c.krCt && c.krCt.length ? `<details open><summary class="small"><b>국내 임상시험 계획 승인(식약처) ${n(c.krCt.length)}건</b> — 국내 허가는 없지만 국내에서 개발 중</summary><ul class="small plain">${c.krCt.slice(0, 10).map((x) =>
+        `<li>${esc(x.permit_date || "-")} · ${esc(x.phase || "단계 미상")} · ${esc(String(x.title || "").slice(0, 60))} · ${esc(x.company || "")}</li>`).join("")}</ul></details>` : ""}
       ${c.notes.length ? `<div class="small mt8">판정 근거: ${esc(c.notes.join(" · "))}</div>` : ""}
       ${c.check ? `<div class="needfix block">확인 필요: ${esc(c.check)}</div>` : ""}`;
   }

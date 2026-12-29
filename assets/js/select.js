@@ -17,6 +17,7 @@
     backfillDays: 60,                      // 공식 허가일이 최초 확인일보다 이만큼 앞서면 '과거 자료 적재분'으로 제외
     krCoverageMin: 0.9,                    // 식약처 허가정보가 이 비율 미만이면 '국내에 없음' 판정을 '확인 필요'로
   };
+  const PHK = { P1: "1상", "P1/2": "1/2상", P2: "2상", "P2/3": "2/3상", P3: "3상", P4: "4상" };
   const TYPES = ["국내 미도입 성분", "복합 조합", "제형 차이", "염 차이", "용량 차이"];
   const COUNTRY_KO = { IN: "인도", IL: "이스라엘", CN: "중국" };
 
@@ -151,9 +152,15 @@
   }
 
   /* ---------------- 2단계: 국내 비교 ---------------- */
-  function krIndex(rows) {                    // 식약처 품목 → 성분 묶음
+  function krIndex(rows) {                    // 식약처 품목 → 성분 묶음(허가 품목만. 임상 승인은 .ct 로 따로)
     const byKey = new Map();
-    for (const x of rows) {
+    const ct = new Map();
+    for (const x of rows.filter((r) => r.src === "ct")) {
+      if (ct.has(x.record_key)) continue;
+      const ings = ingredients(x.ingredient);
+      ct.set(x.record_key, { ...x, ings, bases: ings.map((i) => i.base).sort(), text: String(x.title || "").toLowerCase(), term: x.term });
+    }
+    for (const x of rows.filter((r) => r.src !== "ct")) {
       if (byKey.has(x.record_key)) continue;
       const ings = ingredients(x.ingredient);
       byKey.set(x.record_key, { ...x, ings, bases: ings.map((i) => i.base).sort(), salts: ings.flatMap((i) => i.salts),
@@ -162,6 +169,7 @@
     const all = [...byKey.values()].filter((k) => k.bases.length);
     const live = all.filter((k) => !/취하|취소|만료/.test(k.status || ""));
     live.gone = all.filter((k) => /취하|취소|만료/.test(k.status || ""));   // 국내에 있었으나 취하·취소된 품목
+    live.ct = [...ct.values()];                                              // 국내 임상시험 계획 승인(식약처)
     return live;
   }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -187,6 +195,13 @@
       out.notes.push(`국내 허가 품목에 없는 성분: ${missing.join(", ")}` +
         (gone.length ? ` (과거 허가 후 취하·취소: ${gone.slice(0, 2).map((k) => `${k.title} ${k.status || ""}`.trim()).join(", ")})` : ""));
       out.gone = gone;
+      // 국내 허가는 없지만 국내 임상(식약처 임상시험 계획 승인)이 있는지
+      const kct = (kr.ct || []).filter((k) => missing.some((b) => hasBase(k, b) || k.term === b || k.term === baseOf(b) || k.term === stem(b)));
+      if (kct.length) {
+        const top = kct.slice().sort((a, b) => String(b.phase || "").localeCompare(String(a.phase || "")))[0];
+        out.notes.push(`국내 임상 진행: ${kct.length}건(최근 ${top.permit_date || "-"} ${PHK[top.phase] || top.phase || "단계 미상"} · ${top.company || ""})`);
+        out.krCt = kct;
+      }
     }
     out.krComboMax = Math.max(0, ...out.kr.map((k) => n.bases.filter((b) => hasBase(k, b)).length));
     const sameSet = out.kr.filter((k) => k.bases.length === n.bases.length && n.bases.every((b) => hasBase(k, b)));

@@ -63,6 +63,13 @@
         return ok(await range(qb.order("detected_at", { ascending: false }), f));
       },
       async progress(from, to) { return ok(await sb.rpc("pharos_progress", { p_from: from, p_to: to })); },   // 111번 SQL
+      async summary(from, to, basis) { return ok(await sb.rpc("pharos_summary", { p_from: from, p_to: to, p_basis: basis })); },   // 112번 SQL
+      async summaryItems(from, to, basis, country, category) {
+        const ids = ok(await sb.rpc("pharos_summary_ids", { p_from: from, p_to: to, p_basis: basis, p_country: country || null, p_category: category })).map((x) => x.id);
+        const out = [];
+        for (let i = 0; i < ids.length; i += 200) out.push(...ok(await sb.from("v_records").select("*").in("id", ids.slice(i, i + 200))));
+        return out.sort((a, b) => String(b.official_date || "").localeCompare(String(a.official_date || "")));
+      },
       async drugLookup(q) { return ok(await sb.rpc("pharos_drug_lookup", { p_q: q })); },
       async dayCounts(day, source, sources) {
         if (!source && sources && sources.length) {           // 나라별: 99번 SQL 함수(없으면 출처마다 세어 합침)
