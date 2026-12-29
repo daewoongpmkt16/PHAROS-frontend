@@ -73,7 +73,7 @@
 
   /* 제형 → 비교용 분류 '정제', '정제(서방)', '흡입제' … */
   const FORMS = [
-    [/inhal|nebul|흡입/i, "흡입제"], [/ophthalm|eye drop|점안/i, "점안제"], [/nasal|비강|점비/i, "비강제"],
+    [/intravesical|bladder instillation|방광/i, "방광내 주입제"], [/inhal|nebul|흡입/i, "흡입제"], [/ophthalm|eye drop|점안/i, "점안제"], [/nasal|비강|점비/i, "비강제"],
     [/inject|infusion|vial|syringe|\bpen\b|for injection|cartridge|ampoule|주사|펜|프리필드|시린지|바이알|카트리지|앰플|^주$|[가-힣]주(?=[\d(\s.,/]|$)/i, "주사제"],
     [/transdermal|patch|패치|첩부/i, "패치제"], [/suppositor|좌제|좌약/i, "좌제"],
     [/cream|ointment|\bgel\b|lotion|topical|외용|크림|연고|겔|로션/i, "외용제"],
@@ -159,7 +159,10 @@
       byKey.set(x.record_key, { ...x, ings, bases: ings.map((i) => i.base).sort(), salts: ings.flatMap((i) => i.salts),
         formCat: formOf(x.form, x.title), strengths: strengths(x.strength, x.title), freq: freqOf(x.dosage) });
     }
-    return [...byKey.values()].filter((k) => k.bases.length && !/취하|취소|만료/.test(k.status || ""));
+    const all = [...byKey.values()].filter((k) => k.bases.length);
+    const live = all.filter((k) => !/취하|취소|만료/.test(k.status || ""));
+    live.gone = all.filter((k) => /취하|취소|만료/.test(k.status || ""));   // 국내에 있었으나 취하·취소된 품목
+    return live;
   }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const baseOf = (b) => b.split(" ")[0];      // 'formoterol' == 'formoterol' (뒤에 붙은 말은 무시하고 첫 단어로도 맞춰 봄)
@@ -180,7 +183,10 @@
         return out;
       }
       out.types.push("국내 미도입 성분");
-      out.notes.push(`국내 허가 품목에 없는 성분: ${missing.join(", ")}`);
+      const gone = (kr.gone || []).filter((k) => missing.some((b) => hasBase(k, b)));
+      out.notes.push(`국내 허가 품목에 없는 성분: ${missing.join(", ")}` +
+        (gone.length ? ` (과거 허가 후 취하·취소: ${gone.slice(0, 2).map((k) => `${k.title} ${k.status || ""}`.trim()).join(", ")})` : ""));
+      out.gone = gone;
     }
     out.krComboMax = Math.max(0, ...out.kr.map((k) => n.bases.filter((b) => hasBase(k, b)).length));
     const sameSet = out.kr.filter((k) => k.bases.length === n.bases.length && n.bases.every((b) => hasBase(k, b)));
