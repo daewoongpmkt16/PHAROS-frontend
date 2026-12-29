@@ -126,25 +126,39 @@
       },
       /* ---- 오늘의 결론 · 품목별 상세·평가(105번 SQL) ---- */
       async approvalsSeen(from, to, sources, minOfficial) {  // 최초 확인일이 기간 안인 해외 허가 기록(페이지로 나눠 모두)
+        /* 10분 동안 기억(같은 날·같은 출처) — 결론·상세·보고서를 오가도 다시 받지 않음. 116번 SQL 이 있으면 가벼운 칸만 */
+        const ck = `pharos.appr.${from}.${to}.${sources.length}`;
+        try { const x = JSON.parse(sessionStorage.getItem(ck) || "null"); if (x && Date.now() - x.t < 600e3) return x.v; } catch (e) { /* */ }
+        let LITE = true;
+        try { const t = await sb.from("v_approvals_lite").select("id").limit(1); if (t.error) LITE = false; } catch (e) { LITE = false; }
         const out = [];                                    // 공식 일자가 아주 오래된 것(과거 자료 적재분)은 DB 에서 미리 거름
         for (let p = 0; p < 40; p++) {                    // 화면 계산에 필요한 칸만(원본 기록 전체는 상세에서 다시 읽음)
-          const { data, error } = await sb.from("v_records").select("*").in("source_id", sources).in("event_type", ["APPROVAL", "REGISTRY"])
+          const { data, error } = await sb.from(LITE ? "v_approvals_lite" : "v_records").select("*").in("source_id", sources).in("event_type", ["APPROVAL", "REGISTRY"])
             .gte("first_seen_date", from).lte("first_seen_date", to).or(`official_date.gte.${minOfficial || "1900-01-01"},official_date.is.null`)
             .order("id", { ascending: true }).range(p * 1000, p * 1000 + 999);
           if (error) throw error;
           out.push(...data);
           if (data.length < 1000) break;
         }
+        try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), v: out })); } catch (e) { /* 저장 공간 부족이면 기억 안 함 */ }
         return out;
       },
       async krMatch(terms) {                             // 성분 이름 → 국내 허가 품목(식약처)
+        /* 성분별 국내 비교 결과는 하루 동안 기억(국내 허가정보는 하루 몇 번만 바뀜) → 두 번째부터는 새 성분만 물어봄 */
+        const KEY = "pharos.krmatch.v2", day = new Date().toISOString().slice(0, 10);
+        let memo = {};
+        try { const x = JSON.parse(localStorage.getItem(KEY) || "{}"); if (x.day === day) memo = x.terms || {}; } catch (e) { /* */ }
+        const known = terms.filter((t) => memo[t]), todo = terms.filter((t) => !memo[t]);
         const parts = [];                                  // 40개씩 묶어 2묶음씩 동시에(한 번에 너무 많으면 시간 제한에 걸림)
-        for (let i = 0; i < terms.length; i += 40) parts.push(terms.slice(i, i + 40));
-        const out = [];
+        for (let i = 0; i < todo.length; i += 40) parts.push(todo.slice(i, i + 40));
+        const out = known.flatMap((t) => memo[t]);
         for (let i = 0; i < parts.length; i += 2) {
           const rs = await Promise.all(parts.slice(i, i + 2).map((p) => sb.rpc("pharos_kr_match", { p_terms: p })));
-          rs.forEach((r) => out.push(...ok(r)));
+          rs.forEach((r, j) => { const rows = ok(r); out.push(...rows);
+            parts[i + j].forEach((t) => { memo[t] = rows.filter((x) => x.term === t).slice(0, 30)
+              .map((x) => ({ ...x, dosage: x.dosage ? String(x.dosage).slice(0, 120) : x.dosage })); }); });
         }
+        try { localStorage.setItem(KEY, JSON.stringify({ day, terms: memo })); } catch (e) { /* 공간 부족이면 기억 안 함 */ }
         return out;
       },
       async krPermitCount() {

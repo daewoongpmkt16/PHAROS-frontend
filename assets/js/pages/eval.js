@@ -135,8 +135,9 @@
     const d6 = $("#d6"); if (d6) d6.innerHTML = `${checkBlock(c).replace("<h3>도입 전 확인", `<h3>${esc(c.name)} 도입 전 확인`)}`;
     UI.applyWidths(el);
     trials(c);
-    $("#raw").addEventListener("click", () => UI.openDetail(r));
-    $$(".rawi", el).forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); UI.openDetail(c.records[+a.dataset.i]); }));
+    const full = async (x) => { const f = await API.recordById(x.id); UI.openDetail(f || x); };   // 계산엔 가벼운 기록, 원본 보기는 전체를 새로 읽음
+    $("#raw").addEventListener("click", () => full(r));
+    $$(".rawi", el).forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); full(c.records[+a.dataset.i]); }));
     $("#esave").addEventListener("click", () => save(c));
     $("#edit").addEventListener("toggle", async (e) => {
       if (!e.target.open) return;
